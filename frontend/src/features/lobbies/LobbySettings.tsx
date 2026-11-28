@@ -25,6 +25,7 @@ import {
 } from "../../ui";
 import { LOBBY_CHANGED, LOBBY_GAME_SET, NOT_ALLOWED } from "./lobbyErrors";
 import { fieldProps, LobbyField } from "./LobbyField";
+import { gameOption } from "./LobbyGameFields";
 import { hasEnded } from "./lobbyTime";
 import { useGroupGames } from "./useGroupGames";
 
@@ -217,7 +218,7 @@ function GameForm({
           disabled={busy}
           onValueChange={setGameId}
           placeholder={m.lobbyGameSetChoose}
-          options={games.map((game) => ({ value: game.id, label: game.name }))}
+          options={games.map(gameOption)}
         />
       </LobbyField>
       <div className="form-actions">

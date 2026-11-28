@@ -408,6 +408,13 @@ describe("setting the game of an open lobby", () => {
     const select = await gameSelect();
     expect(select.textContent).toBe(en.lobbyGameSetChoose);
     expect(await optionNames(select)).toEqual(["Destiny"]);
+    fireEvent.keyDown(select, { key: "Enter" });
+    expect(
+      screen
+        .getByRole("option", { name: "Destiny" })
+        .querySelector('[data-slot="game-logo"]'),
+    ).not.toBeNull();
+    fireEvent.keyDown(screen.getByRole("option"), { key: "Escape" });
     expect(
       (
         screen.getByRole("button", {

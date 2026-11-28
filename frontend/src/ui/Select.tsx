@@ -56,7 +56,7 @@ function nextInTabOrder(trigger: HTMLElement, step: number) {
 
 const selectVariants = {
   trigger:
-    "inline-flex w-full items-center gap-(--space-2) min-h-(--size-button) pointer-coarse:min-h-(--size-tap) px-(--space-2) border border-(--color-control-line) rounded-(--radius) bg-(--color-surface) text-(--color-text) cursor-pointer enabled:hover:bg-(--color-raised) data-placeholder:text-(--color-muted) disabled:cursor-not-allowed disabled:opacity-50",
+    "inline-flex w-full items-center gap-(--space-2) min-h-(--size-button) pointer-coarse:min-h-(--size-tap) py-(--space-1) px-(--space-2) border border-(--color-control-line) rounded-(--radius) bg-(--color-surface) text-(--color-text) cursor-pointer enabled:hover:bg-(--color-raised) data-placeholder:text-(--color-muted) disabled:cursor-not-allowed disabled:opacity-50",
   content:
     "z-(--z-dropdown-list) min-w-(--radix-select-trigger-width) max-h-(--radix-select-content-available-height) p-(--space-1) border border-(--color-rule-strong) rounded-(--radius) phone:rounded-b-(--space-0) bg-(--color-surface) text-(--color-text) phone:fixed phone:inset-x-(--space-0) phone:bottom-(--space-0) phone:w-full phone:max-h-(--size-sheet-max) phone:pb-(--sheet-safe-bottom)",
   // The highlighted row takes the raised fill; its ring and the selected row's text-colour edge are in global.css.

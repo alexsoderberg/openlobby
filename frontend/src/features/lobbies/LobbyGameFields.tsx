@@ -1,10 +1,19 @@
 import type { Game } from "../../api";
 import { useMessages } from "../../i18n";
-import { Select } from "../../ui";
+import { GameLogo, Select, type DropdownOption } from "../../ui";
 import { LobbyField, fieldProps } from "./LobbyField";
 import { OTHER_GAME } from "./lobbyInput";
 
 type FieldError = (name: string) => string | undefined;
+
+/** A game as a row of a Game choice: its logo or monogram before the name (REQ-0026, REQ-0027). */
+export const gameOption = (game: Game): DropdownOption => ({
+  value: game.id,
+  label: game.name,
+  leading: (
+    <GameLogo gameId={game.id} name={game.name} version={game.logoVersion} />
+  ),
+});
 
 /** The game choice and the free-text name for "Other". */
 export function LobbyGameFields({
@@ -64,7 +73,7 @@ function GameSelect({
         onValueChange={onChange}
         options={[
           { value: "", label: m.lobbyGameNone },
-          ...games.map((game) => ({ value: game.id, label: game.name })),
+          ...games.map(gameOption),
           { value: OTHER_GAME, label: m.lobbyGameOther },
         ]}
       />
