@@ -4,6 +4,7 @@ import { ApiError, ApiProvider, type ApiClient } from "../../api";
 import { en } from "../../i18n/messages/en";
 import { chooseOption, optionNames } from "../../test/chooseOption";
 import { fakeApiClient } from "../../test/fakeApiClient";
+import { expectGameLogoBeforeName } from "../../test/gameLogoBeforeName";
 import { CreateLobby } from "./CreateLobby";
 
 // Wednesday 4 November 2026, 12:00 local time.
@@ -90,15 +91,14 @@ describe("game choice", () => {
     const select = await field(en.lobbyGameLabel);
     fireEvent.keyDown(select, { key: "Enter" });
 
-    const logoOf = (name: string) =>
-      screen
-        .getByRole("option", { name })
-        .querySelector('[data-slot="game-logo"]');
-    expect(logoOf("Chess")?.getAttribute("data-shows")).toBe("monogram");
-    expect(logoOf("Catan")?.getAttribute("data-shows")).toBe("logo");
-    expect(logoOf("Catan")?.getAttribute("aria-hidden")).toBe("true");
-    expect(logoOf(en.lobbyGameNone)).toBeNull();
-    expect(logoOf("Other")).toBeNull();
+    const option = (name: string) => screen.getByRole("option", { name });
+    const logoBefore = (name: string) =>
+      expectGameLogoBeforeName(option(name), name);
+    expect(logoBefore("Chess").getAttribute("data-shows")).toBe("monogram");
+    expect(logoBefore("Catan").getAttribute("data-shows")).toBe("logo");
+    expect(logoBefore("Catan").getAttribute("aria-hidden")).toBe("true");
+    for (const name of [en.lobbyGameNone, "Other"])
+      expect(option(name).querySelector('[data-slot="game-logo"]')).toBeNull();
   });
 
   it("shows the chosen game's logo in the closed field, named by the game only", async () => {
@@ -107,9 +107,7 @@ describe("game choice", () => {
 
     await chooseOption(select, "Catan");
     expect(
-      select
-        .querySelector('[data-slot="game-logo"]')
-        ?.getAttribute("data-shows"),
+      expectGameLogoBeforeName(select, "Catan").getAttribute("data-shows"),
     ).toBe("logo");
     // The logo is an image with no text, so the field reads the game name only.
     expect(select.querySelector("img")?.getAttribute("alt")).toBe("");

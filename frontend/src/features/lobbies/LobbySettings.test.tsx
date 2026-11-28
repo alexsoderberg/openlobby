@@ -16,6 +16,7 @@ import {
 } from "../../api";
 import { en } from "../../i18n/messages/en";
 import { chooseOption, optionNames } from "../../test/chooseOption";
+import { expectGameLogoBeforeName } from "../../test/gameLogoBeforeName";
 import { fakeApiClient } from "../../test/fakeApiClient";
 import { expectNoToast, findToast } from "../../test/toasts";
 import { Toaster } from "../../ui";
@@ -407,14 +408,11 @@ describe("setting the game of an open lobby", () => {
 
     const select = await gameSelect();
     expect(select.textContent).toBe(en.lobbyGameSetChoose);
-    expect(await optionNames(select)).toEqual(["Destiny"]);
     fireEvent.keyDown(select, { key: "Enter" });
-    expect(
-      screen
-        .getByRole("option", { name: "Destiny" })
-        .querySelector('[data-slot="game-logo"]'),
-    ).not.toBeNull();
-    fireEvent.keyDown(screen.getByRole("option"), { key: "Escape" });
+    const option = screen.getByRole("option", { name: "Destiny" });
+    expect(screen.getAllByRole("option")).toEqual([option]);
+    expectGameLogoBeforeName(option, "Destiny");
+    fireEvent.keyDown(option, { key: "Escape" });
     expect(
       (
         screen.getByRole("button", {
