@@ -106,3 +106,16 @@ What a choice does (unchanged):
 - DECISION, orchestrator, 2026-11-16: the game logo in the game choice has the size `--size-game-logo` (2.5rem), the same as the game list. The user may change it.
 - ASSUMPTION (product owner): the list of six dropdown lists in "Problem" is complete on 2026-11-16. A new dropdown list gets the same look and behaviour by the rule of this requirement.
 - ASSUMPTION (product owner): the look is set by the design tokens only (ADR 0023), with no new colour, radius or motion value.
+
+## Amendment 2026-12-01 (selected option and open list look)
+Status of this amendment: Decided (2026-12-01). Status of REQ-0027: Implemented, unchanged.
+
+DECISION, user, 2026-11-21 (ADR 0028 section 16): the Stage theme supersedes the former accent colour and the shadow of the look rules of this requirement. Superseded, in these places:
+- "What 'custom' means here", the bullets on the open list (shadow) and on the selected option (accent colour).
+- The "Look" criteria: the open list (shadow) and the selected option (accent colour).
+
+The new rules:
+- The open list has the look of a Panel (surface, 1 px `rule-strong` edge, radius; ADR 0028 sections 16.3 and 16.5), but it is the panel of a Dropdown list, not a Panel. It has no shadow (section 16.6).
+- The selected option has a check mark and a 2 px edge in the text colour at its left (inline start), in place of the former accent colour (section 16.4). The Orange rule is not used for it. The check mark alone still shows that the option is selected (WCAG 1.4.1).
+
+The original text is kept as written. Where they differ, this amendment applies.

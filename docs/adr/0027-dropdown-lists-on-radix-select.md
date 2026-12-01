@@ -1,8 +1,8 @@
 # 0027. Dropdown lists on Radix Select
 
-Status: Proposed (2026-11-16)
-Amended 2026-11-21 by ADR 0028 (REQ-0029, running order redesign): see the Amendment 2026-11-21 section at the end of this file.
-Requirement: REQ-0027 (F-045, product owner, Decided). The game-choice logos are REQ-0026 Amendment 2026-11-16, which waits for PR A of this ADR.
+Status: Accepted (2026-12-01)
+Amended 2026-11-21 by ADR 0028 (REQ-0029, running order redesign): see the Amendment 2026-11-21 section at the end of this file. Part of that amendment is superseded by Amendment 2026-12-01.
+Requirement: REQ-0027 (F-045, product owner, Implemented). The game-choice logos (REQ-0026 Amendment 2026-11-16) were built in #176 (ba9ea25).
 Amends ADR 0021 (point A9, the native-select choice is reversed for the look) and ADR 0023 (point 1 table, point 5 and the "Not adopted" list, point 6 rollout, point 7 pins, the z-index rule of point 4). Each amendment is recorded in those files, and the superseded rows there are fixed in place.
 
 ## Context
@@ -58,7 +58,7 @@ export function Select(props: {
 - **Empty value.** Radix forbids an empty string as an item value. `Select.tsx` maps `""` to one internal sentinel (`NO_CHOICE = "__none__"`) and back. This is the only place that knows the sentinel. The sentinel can never equal a saved value: every saved game, mode, activity and role ID is a UUID, and the genre and max uses values are fixed words and numbers. Feature code and saved values never see it.
 - **Form values.** Radix's own form bubble would write the sentinel into a form, so the wrapper does not pass `name` to Radix. When `name` is set, `Select.tsx` renders `<input type="hidden" name={name} value={value}>` with the real value. The forms keep their current reading of values (`FormData` or state, as today).
 - `aria-invalid` is app-level, as it is for the other fields today: the field's error text is shown by the form, not by the browser's constraint validation. There is no `required` prop, because no call site uses it. The trigger carries `aria-invalid`.
-- `leading` is rendered inside Radix's `Select.ItemText`. Radix copies `ItemText` into the closed trigger, so a game row and the closed field show the same logo and name, from one render. The option's `textValue` is the `label` only, so type-ahead and the accessible name read the name, not the logo. (ASSUMPTION for the product owner: the closed field shows the logo too. REQ-0027 names only the rows. Remove `leading` from the trigger if the product owner wants the rows only.)
+- `leading` is rendered inside Radix's `Select.ItemText`. Radix copies `ItemText` into the closed trigger, so a game row and the closed field show the same logo and name, from one render. The option's `textValue` is the `label` only, so type-ahead and the accessible name read the name, not the logo. DECISION, user, 2026-12-01: the closed field shows the game logo or monogram as well as the rows (built in #176).
 - The mode, activity, genre and max uses lists pass no `leading`.
 
 **3. Keyboard and screen readers: Radix's behaviour, with one fix for Tab.**
@@ -151,7 +151,15 @@ Each PR is reviewed on its own, after its own work. The reviewer checks A and B2
 - **A text field to filter the list.** Out of scope (REQ-0027, DECISION 2026-11-16).
 
 ## Amendment 2026-11-21 (ADR 0028, REQ-0029)
+- Superseded in part by Amendment 2026-12-01: the panel edge, radius and shadow, and the highlighted option, below. The rest of this list stands.
 - The panel is a white surface with a 2 px ink border, no radius and no shadow (ADR 0028 section 2).
 - The trigger border is ink, at least 3:1 on the ground (REQ-0029 item 1).
 - Selected option: check mark and 2 px ink edge, no fill. Highlighted option: ink wash and the focus ring, with no orange. This changes REQ-0029 item 9 (orange tint); the user decided ink wash on 2026-11-21 (ADR 0028 section 12, item 2).
 - The bottom sheet, its 44 px rows on touch, the z-index order and the behaviour are unchanged.
+
+## Amendment 2026-12-01 (ADR 0028 section 16)
+DECISION, architect, 2026-12-01: this ADR is Accepted. Its text is built as written, except the points below, which ADR 0028 (dark theme, section 16) replaces. The old text above is not rewritten; these points win over it.
+- **Point 4 (sheet classes), shadow.** The sheet uses no shadow token. There is no shadow token (ADR 0028 section 16.6).
+- **Point 5 (look), selected option.** Not the accent colour. The selected option has a check mark and a 2 px edge at its inline start in text colour (ADR 0028 section 16.4). The state is still in `aria-selected`.
+- **Amendment 2026-11-21, panel.** The panel edge is a 1 px `--color-rule-strong` edge with the `--radius` corners, and has no shadow. Not the white surface with a 2 px ink border and no radius (ADR 0028 sections 16.3, 16.5 and 16.6).
+- **Amendment 2026-11-21, highlighted option.** On a fine pointer: the raised fill and a 2 px `--color-text` focus ring. On touch sheets: the raised fill only. Not the ink wash alone (ADR 0028 section 16.11 item 2).
