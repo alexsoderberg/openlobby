@@ -27,6 +27,8 @@ type publicHandler struct {
 	items *application.Items
 	// goals are the caller's own goals (ADR 0029).
 	goals *application.Goals
+	// avatars are people's pictures (ADR 0018).
+	avatars *application.Avatars
 }
 
 var _ publicapi.StrictServerInterface = publicHandler{}
@@ -106,7 +108,7 @@ func groupDetail(group domain.Group, members []domain.Member) (publicapi.GetGrou
 		if err != nil {
 			return publicapi.GetGroup200JSONResponse{}, err
 		}
-		list = append(list, publicapi.Member{UserId: userID, DisplayName: member.DisplayName, Role: publicapi.MemberRole(member.Role), PreferredGameRoles: choices})
+		list = append(list, publicapi.Member{UserId: userID, DisplayName: member.DisplayName, Role: publicapi.MemberRole(member.Role), HasAvatar: &member.HasAvatar, PreferredGameRoles: choices})
 	}
 	return publicapi.GetGroup200JSONResponse{Id: id, Name: group.Name, Members: list}, nil
 }

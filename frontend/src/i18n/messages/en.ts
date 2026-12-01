@@ -602,6 +602,7 @@ export const en = {
     invalid_item: "An item ID must be a whole number from 1 to 2147483647.",
     drop_item_taken: "This item is already on the drop list of this activity.",
     item_not_found: "No item with this ID was found.",
+    avatar_not_found: "This picture is not available.",
   } satisfies Record<ApiErrorCode, string>,
 };
 

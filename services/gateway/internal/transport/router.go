@@ -172,6 +172,7 @@ var routes = []route{
 	{method: http.MethodGet, path: "/api/users/me/goals", upstream: calendarUpstream, session: true},
 	{method: http.MethodPut, path: "/api/users/me/games/{gameId}/goals/{itemId}", upstream: calendarUpstream, session: true},
 	{method: http.MethodDelete, path: "/api/users/me/games/{gameId}/goals/{itemId}", upstream: calendarUpstream, session: true},
+	{method: http.MethodGet, path: "/api/users/{userId}/avatar", upstream: calendarUpstream, session: true},
 	// Every other path is the frontend, for any method (static files).
 	{path: "/", upstream: frontendUpstream},
 }

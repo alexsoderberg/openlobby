@@ -82,18 +82,23 @@ func (f *fakeStore) Members(_ context.Context, groupID string) ([]domain.Member,
 	return slices.Clone(f.members[groupID]), f.membersErr
 }
 
-// fakeDirectory answers names from a map. It counts the calls, so a test can show that none was made.
+// fakeDirectory answers names and avatar flags from maps. It counts the calls, so a test can show that none was made.
 type fakeDirectory struct {
-	names map[string]string
-	err   error
-	calls int
-	asked []string
+	names   map[string]string
+	avatars map[string]bool
+	err     error
+	calls   int
+	asked   []string
 }
 
-func (f *fakeDirectory) DisplayNames(_ context.Context, userIDs []string) (map[string]string, error) {
+func (f *fakeDirectory) Profiles(_ context.Context, userIDs []string) (map[string]application.UserProfile, error) {
 	f.calls++
 	f.asked = userIDs
-	return f.names, f.err
+	profiles := map[string]application.UserProfile{}
+	for id, name := range f.names {
+		profiles[id] = application.UserProfile{DisplayName: name, HasAvatar: f.avatars[id]}
+	}
+	return profiles, f.err
 }
 
 type fixedClock struct{ at time.Time }
@@ -319,5 +324,31 @@ func TestGetKeepsUnavailableWhenOneReadFails(t *testing.T) {
 				t.Fatalf("auth asked %d times after a failed read", directory.calls)
 			}
 		})
+	}
+}
+
+// A member's HasAvatar is auth's flag: the members of a group view are its current members (ADR 0018 point 4).
+func TestGetSetsHasAvatarFromAuth(t *testing.T) {
+	store := &fakeStore{
+		groups:  map[string]domain.Group{fridayID: {ID: fridayID, Name: "Friday"}},
+		members: map[string][]domain.Member{fridayID: {{UserID: aliceID}, {UserID: bobID}}},
+	}
+	directory := &fakeDirectory{names: map[string]string{aliceID: "Alex", bobID: "Bo"}, avatars: map[string]bool{aliceID: true}}
+
+	_, members, err := newGroups(store, directory).Get(context.Background(), bobID, fridayID)
+
+	if err != nil || !members[0].HasAvatar || members[1].HasAvatar {
+		t.Fatalf("members %+v, error %v; want a picture for Alex only", members, err)
+	}
+}
+
+func TestListOverviewsSetsHasAvatarFromAuth(t *testing.T) {
+	store := &fakeStore{overviews: []domain.GroupOverview{{Group: domain.Group{ID: fridayID}, MemberCount: 2, Members: []domain.Member{{UserID: aliceID}, {UserID: bobID}}}}}
+	directory := &fakeDirectory{names: map[string]string{aliceID: "Alex", bobID: "Bo"}, avatars: map[string]bool{bobID: true}}
+
+	got, err := newGroups(store, directory).ListOverviews(context.Background(), aliceID)
+
+	if err != nil || got[0].Members[0].HasAvatar || !got[0].Members[1].HasAvatar {
+		t.Fatalf("overviews %+v, error %v; want a picture for Bo only", got, err)
 	}
 }

@@ -188,7 +188,7 @@ func (m *memoryGroups) Lobby(_ context.Context, groupID, lobbyID, callerID strin
 	if !ok || lobby.GroupID != groupID || !lobby.EndsAt.After(at) {
 		return domain.Lobby{}, nil, domain.ErrLobbyNotFound
 	}
-	players := []domain.Player{{UserID: otherID}, {UserID: alexID, GameRoleID: intpStr(tankRoleID)}}
+	players := []domain.Player{{UserID: otherID, IsMember: true}, {UserID: alexID, IsMember: true, GameRoleID: intpStr(tankRoleID)}}
 	for i := range players {
 		players[i].PreferredGameRoles = m.visible[players[i].UserID]
 		players[i].Goals = m.lobbyGoals[players[i].UserID]

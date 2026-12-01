@@ -63,7 +63,8 @@ func (s *lobbyStore) Lobby(_ context.Context, groupID, id, callerID string, at t
 	}
 	var players []domain.Player
 	for _, userID := range s.players[id] {
-		players = append(players, domain.Player{UserID: userID, GameRoleID: s.seats[id+"/"+userID], Goals: s.goals[userID]})
+		isMember := slices.ContainsFunc(s.members[groupID], func(member domain.Member) bool { return member.UserID == userID })
+		players = append(players, domain.Player{UserID: userID, IsMember: isMember, GameRoleID: s.seats[id+"/"+userID], Goals: s.goals[userID]})
 	}
 	return lobby, players, s.err
 }
@@ -489,7 +490,7 @@ func TestGetReturnsLobbyWithPlayersInStoredOrderAndOneNameLookup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []domain.Player{{UserID: bobID, DisplayName: "Bob"}, {UserID: aliceID, DisplayName: "Alice"}}
+	want := []domain.Player{{UserID: bobID, DisplayName: "Bob", IsMember: true}, {UserID: aliceID, DisplayName: "Alice", IsMember: true}}
 	if lobby.ID != "started" || !reflect.DeepEqual(players, want) || names.calls != 1 {
 		t.Fatalf("lobby %q, players %v, name lookups %d; want started, %v and 1 lookup", lobby.ID, players, names.calls, want)
 	}
@@ -656,5 +657,29 @@ func TestLeaveRefuses(t *testing.T) {
 				t.Fatalf("players %v, want Bob kept", store.players[lobbyID])
 			}
 		})
+	}
+}
+
+// A player's HasAvatar is auth's flag AND current membership, so a former member shows initials (ADR 0018 point 4).
+func TestGetSetsThePlayersHasAvatarForCurrentMembersOnly(t *testing.T) {
+	store := upcomingStore()
+	store.players["started"] = []string{aliceID, bobID, strangerID}
+	names := &fakeDirectory{
+		names:   map[string]string{aliceID: "Alice", bobID: "Bob", strangerID: "Gone"},
+		avatars: map[string]bool{aliceID: true, strangerID: true},
+	}
+
+	_, players, err := newLobbiesWithNames(store, chessCatalog(), names).Get(context.Background(), fridayID, "started", aliceID)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, player := range players {
+		got[player.DisplayName] = player.HasAvatar
+	}
+	want := map[string]bool{"Alice": true, "Bob": false, "Gone": false}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("hasAvatar %v, want %v (member with picture, member without, non-member with picture)", got, want)
 	}
 }

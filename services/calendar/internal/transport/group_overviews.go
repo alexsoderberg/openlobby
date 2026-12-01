@@ -37,7 +37,7 @@ func groupOverviewBody(overview domain.GroupOverview) (publicapi.GroupOverview, 
 		if err != nil {
 			return publicapi.GroupOverview{}, err
 		}
-		members = append(members, publicapi.UserRef{UserId: userID, DisplayName: member.DisplayName})
+		members = append(members, publicapi.UserRef{UserId: userID, DisplayName: member.DisplayName, HasAvatar: &member.HasAvatar})
 	}
 	body := publicapi.GroupOverview{Id: id, Name: overview.Group.Name, MemberCount: overview.MemberCount, Members: members}
 	if lobby := overview.NextLobby; lobby != nil {

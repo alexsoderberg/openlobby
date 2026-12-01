@@ -37,6 +37,8 @@ tags:
     description: The game roles a person usually plays, one choice for all groups (REQ-0021, ADR 0022).
   - name: Goals
     description: The items a person wants from a game, one set for all groups (REQ-0030, ADR 0029).
+  - name: Users
+    description: A person's picture, served to the people who share a group with them (REQ-0016, ADR 0018).
 security:
   - sessionCookie: []
 paths:
@@ -1401,6 +1403,66 @@ paths:
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
 
+  /api/users/{userId}/avatar:
+    get:
+      operationId: getUserAvatar
+      tags: [Users]
+      summary: Get a person's picture
+      description: |
+        The picture `auth` took at the person's latest login, as PNG (REQ-0016, ADR 0018). Served to the person themselves and to a person who shares a group with them now. Every other case, also a `userId` in invalid form, an unknown user and a person without a picture, gives the same 404 `avatar_not_found`, so no group information is revealed. The contract carries no picture URL; the frontend builds this path from `userId`.
+        An `If-None-Match` that is one quoted hex SHA-256 (`"` + 64 hex characters + `"`) is checked against the picture and gives 304 without a body when it matches. Any other value is ignored and the picture is sent in full.
+        `auth` not answering gives 503 `service_unavailable`; the browser then shows initials.
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - name: userId
+          in: path
+          required: true
+          description: The person's ID (uuid). An invalid form gives `avatar_not_found`.
+          schema:
+            type: string
+        - name: If-None-Match
+          in: header
+          required: false
+          description: The `ETag` of a picture the browser already has.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The picture.
+          headers:
+            ETag:
+              $ref: '#/components/headers/AvatarETag'
+            Cache-Control:
+              $ref: '#/components/headers/AvatarCacheControl'
+            X-Content-Type-Options:
+              $ref: '#/components/headers/NoSniff'
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '304':
+          description: The picture has not changed. No body.
+          headers:
+            ETag:
+              $ref: '#/components/headers/AvatarETag'
+            Cache-Control:
+              $ref: '#/components/headers/AvatarCacheControl'
+            X-Content-Type-Options:
+              $ref: '#/components/headers/NoSniff'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          description: "`avatar_not_found`: no picture, no shared group, an unknown user, or a `userId` in invalid form."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
   /api/users/me/preferred-game-roles:
     get:
       operationId: getPreferredGameRoles
@@ -1634,6 +1696,20 @@ components:
       schema:
         type: string
 
+  headers:
+    AvatarETag:
+      description: The hex SHA-256 of the picture's bytes, quoted (`"` + 64 hex characters + `"`).
+      schema:
+        type: string
+    AvatarCacheControl:
+      description: "`private, no-cache`: the browser revalidates on every view, so a former member gets 404 at the next view (ADR 0018)."
+      schema:
+        type: string
+    NoSniff:
+      description: "`nosniff`."
+      schema:
+        type: string
+
   responses:
     Unauthenticated:
       description: No valid session, or the user identity from the gateway is missing or invalid.
@@ -1712,6 +1788,7 @@ components:
             - invalid_item
             - drop_item_taken
             - item_not_found
+            - avatar_not_found
             - internal_error
             - not_found
             - method_not_allowed
@@ -1830,6 +1907,10 @@ components:
           format: uuid
         displayName:
           type: string
+        hasAvatar:
+          type: boolean
+          x-omitempty: false
+          description: "`true` when `auth` holds the person's picture and the person is a member of the group of this view now (ADR 0018). The frontend then loads `/api/users/{userId}/avatar`. Not in `required` so that existing fixtures stay valid, but the server always sends it."
 
     Member:
       allOf:

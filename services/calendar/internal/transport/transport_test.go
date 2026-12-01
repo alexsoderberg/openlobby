@@ -125,16 +125,43 @@ func (m *memoryGroups) Members(_ context.Context, groupID string) ([]domain.Memb
 	return members, m.err
 }
 
-// fakeDirectory answers display names and counts the lookups, so a test can show that auth was not asked.
+// fakeDirectory answers display names, avatar flags and one picture, and counts the calls, so a test can show that
+// auth was not asked.
 type fakeDirectory struct {
-	names map[string]string
-	err   error
-	calls int
+	names   map[string]string
+	avatars map[string]bool
+	picture domain.Avatar
+	err     error
+	calls   int
 }
 
-func (f *fakeDirectory) DisplayNames(_ context.Context, _ []string) (map[string]string, error) {
+func (f *fakeDirectory) Profiles(_ context.Context, _ []string) (map[string]application.UserProfile, error) {
 	f.calls++
-	return f.names, f.err
+	profiles := map[string]application.UserProfile{}
+	for id, name := range f.names {
+		profiles[id] = application.UserProfile{DisplayName: name, HasAvatar: f.avatars[id]}
+	}
+	return profiles, f.err
+}
+
+func (f *fakeDirectory) Fetch(_ context.Context, _, _ string) (domain.Avatar, error) {
+	f.calls++
+	return f.picture, f.err
+}
+
+// SharesGroup tells whether the two users are members of one group of the store.
+func (m *memoryGroups) SharesGroup(_ context.Context, userID, otherUserID string) (bool, error) {
+	m.calls++
+	for _, members := range m.members {
+		in := map[string]bool{}
+		for _, member := range members {
+			in[member.UserID] = true
+		}
+		if in[userID] && in[otherUserID] {
+			return true, m.err
+		}
+	}
+	return false, m.err
 }
 
 type fixedClock struct{}
@@ -167,7 +194,7 @@ func newRouter(store *memoryGroups, directory *fakeDirectory) http.Handler {
 	items := application.NewItems(memoryDrops{store}, memoryCatalog{store}, logger)
 	lobbies := application.NewLobbies(memoryLobbyRepo{store}, store, store, directory, items, fixedClock{})
 	gameImages := application.NewGameImages(memoryImages{store}, logger)
-	return transport.NewRouter(groups, invites, games, gameImages, lobbies, application.NewMemberships(memoryMemberships{store}, fixedClock{}), application.NewPreferredGameRoles(memoryChoices{store}, store), items, application.NewGoals(memoryGoals{store}, items), ready, logger)
+	return transport.NewRouter(groups, invites, games, gameImages, lobbies, application.NewMemberships(memoryMemberships{store}, fixedClock{}), application.NewPreferredGameRoles(memoryChoices{store}, store), items, application.NewGoals(memoryGoals{store}, items), application.NewAvatars(store, directory), ready, logger)
 }
 
 func call(router http.Handler, method, target string, headers map[string]string, body string) *httptest.ResponseRecorder {

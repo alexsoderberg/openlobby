@@ -563,6 +563,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/users/{userId}/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a person's picture
+         * @description The picture `auth` took at the person's latest login, as PNG (REQ-0016, ADR 0018). Served to the person themselves and to a person who shares a group with them now. Every other case, also a `userId` in invalid form, an unknown user and a person without a picture, gives the same 404 `avatar_not_found`, so no group information is revealed. The contract carries no picture URL; the frontend builds this path from `userId`.
+         *     An `If-None-Match` that is one quoted hex SHA-256 (`"` + 64 hex characters + `"`) is checked against the picture and gives 304 without a body when it matches. Any other value is ignored and the picture is sent in full.
+         *     `auth` not answering gives 503 `service_unavailable`; the browser then shows initials.
+         */
+        get: operations["getUserAvatar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users/me/preferred-game-roles": {
         parameters: {
             query?: never;
@@ -649,7 +671,7 @@ export interface components {
              * @description Machine-readable error code. The text for the user belongs to the frontend. not_found and method_not_allowed are returned by the gateway only.
              * @enum {string}
              */
-            code: "unauthenticated" | "service_unavailable" | "invalid_request" | "not_allowed" | "group_not_found" | "member_not_found" | "own_upcoming_lobbies_exist" | "invalid_group_name" | "invite_invalid" | "invalid_max_uses" | "lobby_not_found" | "lobby_in_past" | "lobby_end_not_after_start" | "lobby_too_long" | "lobby_has_ended" | "lobby_full" | "invalid_game" | "invalid_capacity" | "invalid_genre" | "invalid_mode" | "invalid_activity" | "invalid_game_role" | "invalid_role_icon" | "game_role_full" | "lobby_game_set" | "lobby_changed" | "lobby_has_more_players" | "game_taken" | "mode_taken" | "activity_taken" | "game_role_taken" | "game_not_found" | "invalid_image_type" | "image_too_large" | "game_image_not_found" | "invalid_item" | "drop_item_taken" | "item_not_found" | "internal_error" | "not_found" | "method_not_allowed";
+            code: "unauthenticated" | "service_unavailable" | "invalid_request" | "not_allowed" | "group_not_found" | "member_not_found" | "own_upcoming_lobbies_exist" | "invalid_group_name" | "invite_invalid" | "invalid_max_uses" | "lobby_not_found" | "lobby_in_past" | "lobby_end_not_after_start" | "lobby_too_long" | "lobby_has_ended" | "lobby_full" | "invalid_game" | "invalid_capacity" | "invalid_genre" | "invalid_mode" | "invalid_activity" | "invalid_game_role" | "invalid_role_icon" | "game_role_full" | "lobby_game_set" | "lobby_changed" | "lobby_has_more_players" | "game_taken" | "mode_taken" | "activity_taken" | "game_role_taken" | "game_not_found" | "invalid_image_type" | "image_too_large" | "game_image_not_found" | "invalid_item" | "drop_item_taken" | "item_not_found" | "avatar_not_found" | "internal_error" | "not_found" | "method_not_allowed";
             /** @description Same value as `X-Request-Id` in the response. Used to match logs. */
             requestId: string;
         };
@@ -702,6 +724,8 @@ export interface components {
             /** Format: uuid */
             userId: string;
             displayName: string;
+            /** @description `true` when `auth` holds the person's picture and the person is a member of the group of this view now (ADR 0018). The frontend then loads `/api/users/{userId}/avatar`. Not in `required` so that existing fixtures stay valid, but the server always sends it. */
+            hasAvatar?: boolean;
         };
         Member: components["schemas"]["UserRef"] & {
             /** @enum {string} */
@@ -1137,7 +1161,14 @@ export interface components {
         ItemIdPath: string;
     };
     requestBodies: never;
-    headers: never;
+    headers: {
+        /** @description The hex SHA-256 of the picture's bytes, quoted (`"` + 64 hex characters + `"`). */
+        AvatarETag: string;
+        /** @description `private, no-cache`: the browser revalidates on every view, so a former member gets 404 at the next view (ADR 0018). */
+        AvatarCacheControl: string;
+        /** @description `nosniff`. */
+        NoSniff: string;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
@@ -2770,6 +2801,59 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             /** @description `item_not_found` (see the rules above). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getUserAvatar: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation ID (ADR 0001). A valid value is kept and passed on. A missing or invalid value is replaced by a new one. The response always contains `X-Request-Id`. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+                /** @description The `ETag` of a picture the browser already has. */
+                "If-None-Match"?: string;
+            };
+            path: {
+                /** @description The person's ID (uuid). An invalid form gives `avatar_not_found`. */
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["AvatarETag"];
+                    "Cache-Control": components["headers"]["AvatarCacheControl"];
+                    "X-Content-Type-Options": components["headers"]["NoSniff"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+            /** @description The picture has not changed. No body. */
+            304: {
+                headers: {
+                    ETag: components["headers"]["AvatarETag"];
+                    "Cache-Control": components["headers"]["AvatarCacheControl"];
+                    "X-Content-Type-Options": components["headers"]["NoSniff"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description `avatar_not_found`: no picture, no shared group, an unknown user, or a `userId` in invalid form. */
             404: {
                 headers: {
                     [name: string]: unknown;
