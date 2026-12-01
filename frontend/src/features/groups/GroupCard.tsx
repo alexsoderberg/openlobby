@@ -34,7 +34,7 @@ export function GroupCard({
       </span>
       <span className="group-card__people" aria-hidden="true">
         {group.members.map((member) => (
-          <Avatar key={member.userId} name={member.displayName} />
+          <Avatar key={member.userId} person={member} />
         ))}
         {notShown > 0 && (
           <span className="group-card__more">

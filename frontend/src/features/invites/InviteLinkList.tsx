@@ -1,10 +1,12 @@
 import type { Group, InviteLink } from "../../api";
 import { useMessages } from "../../i18n";
-import { ErrorAlert, IconButton, Meter } from "../../ui";
+import { Avatar, ErrorAlert, IconButton, Meter } from "../../ui";
 import { useReveal } from "../../hooks";
 import { RevokeInviteLinkControl } from "./RevokeInviteLinkControl";
 import { formatExpiry, inviteUrl } from "./inviteLink";
 import type { InviteLinksState } from "./useInviteLinks";
+
+type Member = Group["members"][number];
 
 /** Shows the active links. Each link has a copy button and a revoke button with a confirmation step. */
 export function InviteLinkList({
@@ -35,10 +37,9 @@ export function InviteLinkList({
         <InviteLinkItem
           key={link.id}
           link={link}
-          creator={
-            members.find((member) => member.userId === link.createdByUserId)
-              ?.displayName ?? m.inviteLinkUnknownCreator
-          }
+          creator={members.find(
+            (member) => member.userId === link.createdByUserId,
+          )}
           busy={busy}
           onCopy={onCopy}
           onRevoke={onRevoke}
@@ -56,7 +57,7 @@ function InviteLinkItem({
   onRevoke,
 }: {
   link: InviteLink;
-  creator: string;
+  creator?: Member;
   busy: boolean;
   onCopy: (token: string) => void;
   onRevoke: (linkId: string) => void;
@@ -64,7 +65,8 @@ function InviteLinkItem({
   const m = useMessages();
   const revealRef = useReveal<HTMLLIElement>();
   const expires = formatExpiry(link.expiresAt);
-  const description = `${m.inviteLinkCreatedBy(creator)}, ${m.inviteLinkExpires(expires)}`;
+  const creatorName = creator?.displayName ?? m.inviteLinkUnknownCreator;
+  const description = `${m.inviteLinkCreatedBy(creatorName)}, ${m.inviteLinkExpires(expires)}`;
 
   return (
     <li ref={revealRef} className="invite-link">
@@ -108,7 +110,7 @@ function InviteLinkMeta({
   description,
 }: {
   link: InviteLink;
-  creator: string;
+  creator?: Member;
   expires: string;
   description: string;
 }) {
@@ -126,7 +128,12 @@ function InviteLinkMeta({
         label={`${m.inviteLinkUsesWord}, ${description}`}
       />
       <p className="invite-link__meta">
-        <span>{m.inviteLinkCreatedBy(creator)}</span>
+        <span className="person-line">
+          {creator && <Avatar person={creator} />}
+          {m.inviteLinkCreatedBy(
+            creator?.displayName ?? m.inviteLinkUnknownCreator,
+          )}
+        </span>
         <time dateTime={link.expiresAt}>{m.inviteLinkExpires(expires)}</time>
       </p>
     </>

@@ -129,7 +129,7 @@ function MemberList({
       <ul className="row-list" role="list">
         {group.members.map((member) => (
           <li key={member.userId} className="member-row">
-            <Avatar name={member.displayName} />
+            <Avatar person={member} />
             <span className="member-row__name">{member.displayName}</span>
             {member.role === "admin" && (
               <span className="badge">{m.groupAdminMarker}</span>

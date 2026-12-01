@@ -7,8 +7,8 @@ import { cssRules } from "../test/cssTokens";
 const SIGNAL = /var\(--color-signal\)/;
 const AS_COLOUR = /(^|[;\s])color:\s*var\(--color-signal\)/;
 
-// The rules of global.css that may fill with signal, by the item of the list they serve.
-const FILLS = new Set([
+// The rules of global.css that may fill or ring with signal, by the item of the list they serve.
+const SIGNAL_USES = new Set([
   // 1. The Top bar, at every width.
   ".top-bar",
   // 2. The header "+" and the floating "+" are primary actions.
@@ -20,6 +20,7 @@ const FILLS = new Set([
   '.tab[aria-current="page"]',
   // 7. My own avatar in a player list.
   ".player-row--me > .initials-icon",
+  '.player-row--me > .initials-icon[data-shows="picture"]',
 ]);
 
 // The rules that may set signal as `color`: item 6, an icon and not text (the check icon of a full role slot), and
@@ -49,7 +50,7 @@ describe("Orange rule", () => {
     expect(users.length).toBeGreaterThan(0);
     expect(
       users.filter(
-        (selector) => !FILLS.has(selector) && !COLOURS.has(selector),
+        (selector) => !SIGNAL_USES.has(selector) && !COLOURS.has(selector),
       ),
     ).toEqual([]);
   });

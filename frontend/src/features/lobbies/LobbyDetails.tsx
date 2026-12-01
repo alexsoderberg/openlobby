@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useApi, type Group, type LobbyDetail } from "../../api";
 import {
   formatTime,
@@ -16,7 +16,7 @@ import {
   type RoleSlot,
 } from "../../lobby";
 import { Attribution, Avatar, Button, Icon, ItemLabel } from "../../ui";
-import { creatorName } from "./creatorName";
+import { creatorOf } from "./creatorOf";
 import { DeleteLobbyDialog } from "./DeleteLobbyDialog";
 import { LobbyMembership } from "./LobbyMembership";
 import { LobbySettings } from "./LobbySettings";
@@ -132,14 +132,14 @@ function LobbyFacts({
   members?: Group["members"];
 }) {
   const m = useMessages();
-  const facts: [string, string | null | undefined][] = [
+  const facts: [string, ReactNode][] = [
     [m.lobbyGameLabel, lobby.gameName ?? m.lobbyOpen],
     [m.lobbyModeLabel, lobby.modeName],
     [m.lobbyActivityLabel, lobby.activityName],
     [m.lobbyMaxPlayersLabel, lobby.maxPlayers?.toString()],
     [
       m.lobbyCreatorLabel,
-      members && creatorName(members, lobby, m.lobbyUnknownCreator),
+      members && <CreatorValue creator={creatorOf(members, lobby)} />,
     ],
   ];
   return (
@@ -157,6 +157,18 @@ function LobbyFacts({
         )}
       </dl>
     </section>
+  );
+}
+
+/** The creator's Avatar and name, or the unknown-creator text when they have left the group. */
+function CreatorValue({ creator }: { creator?: Group["members"][number] }) {
+  const m = useMessages();
+  if (!creator) return m.lobbyUnknownCreator;
+  return (
+    <span className="person-line">
+      <Avatar person={creator} />
+      {creator.displayName}
+    </span>
   );
 }
 
@@ -243,7 +255,7 @@ function PlayerRows({
             key={player.userId}
             className={me ? "player-row player-row--me" : "player-row"}
           >
-            <Avatar name={player.displayName} />
+            <Avatar person={player} />
             <span className="player-row__name">{player.displayName}</span>
             {me && <span className="badge">{m.lobbyPlayerYou}</span>}
             <PreferredGameRolesNote roles={player.preferredGameRoles} />

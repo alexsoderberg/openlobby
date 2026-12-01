@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { Group } from "../../api";
 import { useMessages } from "../../i18n";
 import { IconButton } from "../../ui";
 import { MakeGroupAdminDialog } from "./MakeGroupAdminDialog";
@@ -12,7 +13,7 @@ export function MakeGroupAdminAction({
   onUnauthenticated,
 }: {
   groupId: string;
-  member: { userId: string; displayName: string };
+  member: Group["members"][number];
   onSettled: () => void;
   onUnauthenticated: () => void;
 }) {
@@ -34,7 +35,7 @@ export function MakeGroupAdminAction({
       />
       {confirming && (
         <MakeGroupAdminDialog
-          memberName={member.displayName}
+          member={member}
           busy={busy}
           onConfirm={() => make(member.userId)}
           onClose={(made) => {

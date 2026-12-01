@@ -605,6 +605,8 @@ describe("page header and facts (REQ-0029 item 6)", () => {
         en.lobbyMaxPlayersLabel,
         "4",
         en.lobbyCreatorLabel,
+        // The Avatar's initials, then the name.
+        "KB",
         "Kim Berg",
       ].join(""),
     );
@@ -636,6 +638,62 @@ describe("page header and facts (REQ-0029 item 6)", () => {
     const other = screen.getByText("Kim Berg").closest("li")!;
     expect(within(other).queryByText(en.lobbyPlayerYou)).toBeNull();
     expect(other.className).not.toContain("player-row--me");
+  });
+
+  it("shows each player's picture before the name when they have one, my own with the ring rule (REQ-0016)", async () => {
+    renderDetail({
+      getLobby: () =>
+        Promise.resolve({
+          ...lobby,
+          players: [
+            {
+              userId: testUser.userId,
+              displayName: "Maja Lind",
+              hasAvatar: true,
+            },
+            { userId: "u2", displayName: "Kim Berg", hasAvatar: false },
+          ],
+        }),
+    });
+
+    const me = (await screen.findByText("Maja Lind")).closest("li")!;
+    const myAvatar = me.querySelector(":scope > .initials-icon")!;
+    // global.css rings `.player-row--me > .initials-icon[data-shows="picture"]` with signal (orangeRule.test.ts).
+    expect(myAvatar.getAttribute("data-shows")).toBe("picture");
+    expect(myAvatar.querySelector("img")?.getAttribute("src")).toBe(
+      `/api/users/${testUser.userId}/avatar`,
+    );
+    expect(myAvatar.nextElementSibling?.textContent).toBe("Maja Lind");
+    const other = screen.getByText("Kim Berg").closest("li")!;
+    expect(other.querySelector("img")).toBeNull();
+    expect(other.querySelector(".initials-icon")?.textContent).toBe("KB");
+  });
+
+  it("shows the creator's picture beside the name in the facts (REQ-0016)", async () => {
+    renderDetail(
+      {
+        getLobby: () => Promise.resolve({ ...lobby, createdByUserId: "u2" }),
+      },
+      testUser.userId,
+      {
+        ...group,
+        members: group.members.map((member) =>
+          member.userId === "u2" ? { ...member, hasAvatar: true } : member,
+        ),
+      },
+    );
+
+    const facts = (
+      await screen.findByRole("heading", { name: en.lobbyFactsHeading })
+    ).closest("section")!;
+    const creator = within(facts).getByText(
+      en.lobbyCreatorLabel,
+    ).nextElementSibling!;
+    const picture = creator.querySelector("img")!;
+    expect(picture.getAttribute("src")).toBe("/api/users/u2/avatar");
+    expect(picture.getAttribute("alt")).toBe("");
+    expect(picture.closest("[aria-hidden='true']")).not.toBeNull();
+    expect(creator.textContent).toBe("Kim Berg");
   });
 });
 

@@ -60,5 +60,21 @@ describe("TopBar", () => {
     const avatar = me.querySelector(".initials-icon");
     expect(avatar?.textContent).toBe("ML");
     expect(avatar?.getAttribute("aria-hidden")).toBe("true");
+    expect(avatar?.querySelector("img")).toBeNull();
+  });
+
+  it("shows my picture from /api/auth/me when I have one, with my name written once (REQ-0016)", () => {
+    render(<TopBar user={{ ...testUser, hasAvatar: true }} active={{}} />);
+
+    const me = screen.getByRole("link", {
+      name: en.shell.openProfile(testUser.displayName),
+    });
+    const avatar = me.querySelector(".initials-icon")!;
+    expect(avatar.getAttribute("aria-hidden")).toBe("true");
+    expect(avatar.querySelector("img")?.getAttribute("src")).toBe(
+      `/api/users/${testUser.userId}/avatar`,
+    );
+    expect(avatar.textContent).toBe("");
+    expect(within(me).getAllByText(testUser.displayName)).toHaveLength(1);
   });
 });

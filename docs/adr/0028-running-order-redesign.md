@@ -286,7 +286,7 @@ The other names of section 1 keep their meaning (ground, rule, danger, group col
 4. The Next up band: the "Next up" eyebrow and the countdown or "Running" label. This is the only place where signal is text.
 5. The active tab: an underline in `--color-on-signal` on the Top bar; the active item of the phone Tab bar has a signal fill with on-signal text.
 6. A full role slot: a check icon in signal and the count in text colour. The check icon carries the meaning; signal alone never does.
-7. My own avatar in a player list: signal fill, on-signal initials.
+7. My own avatar in a player list: signal fill with on-signal initials; with a picture, an inset 2 px signal ring instead of the fill (ADR 0018 Amendment 2026-12-01, point 13).
 
 Rules:
 - Signal is never text except in item 4. Elsewhere it is a fill or an icon. Measured: signal on surface 5.9:1 (architect's calculation; the token test checks it).

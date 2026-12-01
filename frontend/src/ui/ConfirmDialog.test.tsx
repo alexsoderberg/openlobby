@@ -103,6 +103,35 @@ describe("ConfirmDialog", () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it("draws the lead before the heading, outside the heading's text", () => {
+    render(
+      <ConfirmDialog
+        lead={
+          <span data-testid="lead" aria-hidden="true">
+            ML
+          </span>
+        }
+        heading={HEADING}
+        body={BODY}
+        submitLabel="Yes, remove"
+        submitIcon="remove"
+        keepLabel="Keep"
+        busy={false}
+        onConfirm={() => Promise.resolve(undefined)}
+        onClose={vi.fn()}
+      />,
+    );
+
+    const dialog = screen.getByRole("alertdialog", { name: HEADING });
+    const heading = screen.getByRole("heading", { name: HEADING });
+    const lead = screen.getByTestId("lead");
+    expect(dialog.contains(lead)).toBe(true);
+    expect(heading.contains(lead)).toBe(false);
+    expect(lead.compareDocumentPosition(heading)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
   it("stays open on a click outside it", async () => {
     const { onClose } = renderOpen();
     const overlay = document.querySelector<HTMLElement>(

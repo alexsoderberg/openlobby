@@ -7,7 +7,8 @@ import {
   useMessages,
 } from "../../i18n";
 import { LobbyGameLogo, lobbyLabel, RoleSlots } from "../../lobby";
-import { creatorName } from "./creatorName";
+import { Avatar } from "../../ui";
+import { creatorOf } from "./creatorOf";
 import { lobbyPath } from "./lobbyPath";
 
 const dayKey = (moment: string | Date) => new Date(moment).toDateString();
@@ -92,7 +93,7 @@ function LobbyRow({
   members: Group["members"];
 }) {
   const m = useMessages();
-  const creator = creatorName(members, lobby, m.lobbyUnknownCreator);
+  const creator = creatorOf(members, lobby);
   // The day heading holds the start date, so the end shows a date only when it falls on another day.
   const end =
     dayKey(lobby.endsAt) === dayKey(lobby.startsAt)
@@ -113,7 +114,10 @@ function LobbyRow({
           </a>
         </div>
         <RoleSlots lobby={lobby} />
-        <span className="lobby-row__meta">{m.lobbyCreatedBy(creator)}</span>
+        <span className="lobby-row__meta person-line">
+          {creator && <Avatar person={creator} />}
+          {m.lobbyCreatedBy(creator?.displayName ?? m.lobbyUnknownCreator)}
+        </span>
       </div>
       <p className="lobby-row__spots">
         <span className="lobby-row__figure">

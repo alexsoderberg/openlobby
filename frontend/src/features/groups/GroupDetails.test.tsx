@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ApiProvider, type Group } from "../../api";
 import { groupColorIndex } from "../../groupColor";
@@ -164,6 +164,61 @@ describe("the side column", () => {
     expect(avatar.textContent).toBe("ML");
     expect(avatar.getAttribute("aria-hidden")).toBe("true");
     expect(avatar.nextElementSibling?.textContent).toBe("Maja Lind");
+  });
+
+  it("shows a member's picture before the name when they have one, and initials otherwise (REQ-0016)", async () => {
+    renderGroup({
+      ...group,
+      members: group.members.map((member) =>
+        member.userId === "u2" ? { ...member, hasAvatar: true } : member,
+      ),
+    });
+
+    const [maja, kim] = within(
+      (await screen.findByRole("heading", { name: en.membersHeading })).closest(
+        "section",
+      )!,
+    ).getAllByRole("listitem");
+    expect(maja.querySelector("img")).toBeNull();
+    const avatar = kim.firstElementChild!;
+    expect(avatar.getAttribute("aria-hidden")).toBe("true");
+    expect(avatar.querySelector("img")?.getAttribute("src")).toBe(
+      "/api/users/u2/avatar",
+    );
+    expect(avatar.nextElementSibling?.textContent).toBe("Kim Berg");
+    expect(within(kim).getAllByText("Kim Berg")).toHaveLength(1);
+  });
+
+  it("shows the member's picture in the Make group admin dialog before the heading, not in it", async () => {
+    renderGroup({
+      ...group,
+      members: [
+        { userId: testUser.userId, displayName: "Maja Lind", role: "admin" },
+        {
+          userId: "u2",
+          displayName: "Kim Berg",
+          role: "member",
+          hasAvatar: true,
+        },
+      ],
+    });
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: `${en.makeAdmin}, Kim Berg` }),
+    );
+    const dialog = await screen.findByRole("alertdialog", {
+      name: en.makeAdminHeading("Kim Berg"),
+    });
+    const heading = within(dialog).getByRole("heading", {
+      name: en.makeAdminHeading("Kim Berg"),
+    });
+    const picture = dialog.querySelector("img")!;
+    expect(picture.getAttribute("src")).toBe("/api/users/u2/avatar");
+    expect(picture.closest("[aria-hidden]")).not.toBeNull();
+    expect(heading.contains(picture)).toBe(false);
+    expect(picture.compareDocumentPosition(heading)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   });
 
   it("marks a group admin with a text label", async () => {

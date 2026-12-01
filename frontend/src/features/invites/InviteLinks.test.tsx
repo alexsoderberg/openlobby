@@ -15,7 +15,12 @@ import { Toaster } from "../../ui";
 import { InviteLinks } from "./InviteLinks";
 
 const members = [
-  { userId: "u1", displayName: "Maja Lind", role: "admin" as const },
+  {
+    userId: "u1",
+    displayName: "Maja Lind",
+    role: "admin" as const,
+    hasAvatar: true,
+  },
   { userId: "u2", displayName: "Erik Berg", role: "member" as const },
 ];
 
@@ -78,6 +83,26 @@ describe("invite link list", () => {
     );
   });
 
+  it("shows the creator's picture before Created by (REQ-0016)", async () => {
+    renderLinks(
+      fakeApiClient({
+        listInviteLinks: () =>
+          Promise.resolve([link, { ...link, id: "l2", createdByUserId: "u2" }]),
+      }),
+    );
+
+    const [byMaja, byErik] = (await screen.findAllByRole("listitem")).map(
+      (item) => item.querySelector(".invite-link__meta > span")!,
+    );
+    const picture = byMaja.firstElementChild!.querySelector("img");
+    expect(picture?.getAttribute("src")).toBe("/api/users/u1/avatar");
+    expect(picture?.getAttribute("alt")).toBe("");
+    expect(byMaja.firstElementChild!.getAttribute("aria-hidden")).toBe("true");
+    expect(byMaja.textContent).toBe(en.inviteLinkCreatedBy("Maja Lind"));
+    expect(byErik.querySelector("img")).toBeNull();
+    expect(byErik.firstElementChild!.textContent).toBe("EB");
+  });
+
   it("shows an unknown creator as such when the member is not in the list", async () => {
     renderLinks(
       fakeApiClient({
@@ -90,6 +115,7 @@ describe("invite link list", () => {
     expect(item.textContent).toContain(
       `${en.inviteLinkCreatedBy(en.inviteLinkUnknownCreator)}`,
     );
+    expect(item.querySelector(".initials-icon")).toBeNull();
   });
 
   it("shows the full invite address that the copy button copies", async () => {
