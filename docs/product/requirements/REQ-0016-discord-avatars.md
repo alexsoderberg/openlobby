@@ -1,5 +1,5 @@
 # REQ-0016. Discord avatars for users
-Status: Decided
+Status: Implemented
 Feature: F-029
 Priority: Should
 
@@ -49,4 +49,4 @@ F-029 (this requirement). F-001 and REQ-0001 (the login is the source of the pic
 - For the architect: where the picture reference is stored (the auth profile has no avatar field today, `api/auth/openapi.yaml`), how it reaches the calendar views (member and player names), and how the image is delivered. Loading the image directly from Discord reveals the viewer's IP address to Discord, and the content security policy must allow it. The delivery route is the architect's decision.
 
 ## Amendment 2026-12-01
-Status stays Decided. The shape of the avatar follows REQ-0029 item 10 and ADR 0028 section 9: the Avatar is a square with 4 px corners (`--radius-sm`), not a circle, with the picture or the initials inside it. Where the criteria above say "round" (the initials "in the same round form as today", and "the initials circle"), read "square". The criteria themselves are not rewritten.
+Status is Implemented (see the header). Delivered in #181 (ADR 0018 PR A-1a), #182 (PR A-1b, with A-2) and #183 (PR A-3). The Group feed criteria (lines 19 and 25) follow F-036, which is not built. The live Discord check (the `avatar` field, the CDN path, and the first frame of an animated picture) is an accepted risk (user, 2026-12-01), done at the first Raspberry Pi deploy. The shape of the avatar follows REQ-0029 item 10 and ADR 0028 section 9: the Avatar is a square with 4 px corners (`--radius-sm`), not a circle, with the picture or the initials inside it. Where the criteria above say "round" (the initials "in the same round form as today", and "the initials circle"), read "square". The criteria themselves are not rewritten.
