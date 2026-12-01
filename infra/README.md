@@ -55,7 +55,7 @@ When the host already runs nginx for other apps on ports 80 and 443, the host st
    Check and reload: `sudo nginx -t && sudo systemctl reload nginx`.
 
 2. Set `DISCORD_REDIRECT_URI=https://<subdomain>/api/auth/callback` in `infra/.env`, and register the same URI in the Discord application used for production.
-3. Start the stack. If it ever ran without the overlay, first remove its network, which has no pinned subnet: `docker compose -p openlobby -f infra/compose.yaml down` and `docker network rm openlobby_public`. Then run `docker compose -f infra/compose.yaml -f infra/compose.pi.yaml up -d --build --wait`.
+3. Start the stack. If it ever ran without the overlay, first remove its network, which has no pinned subnet: `docker compose -p openlobby -f infra/compose.yaml down` and `docker network rm openlobby_public`. Then run `docker compose -f infra/compose.yaml -f infra/compose.pi.yaml up -d --build --wait`. A stack started before the gateway was pinned must run `docker compose -p openlobby -f infra/compose.yaml -f infra/compose.pi.yaml down` and then the `up` above, so that the network is recreated; volumes and data are kept.
 4. Get the certificate: `sudo certbot --nginx -d <subdomain>`. Answer yes to the redirect question. Certbot writes the 443 block, copies the proxy locations into it, adds the redirect to the port 80 block, checks the configuration and reloads nginx. Certbot's own timer renews the certificate.
 5. Add HSTS to the 443 block that certbot wrote, then check and reload: `add_header Strict-Transport-Security "max-age=300" always;`, then `sudo nginx -t && sudo systemctl reload nginx`. Certbot does not add it. Raise it to 31536000 once HTTPS is proven stable.
 6. Test of the trust boundary:
