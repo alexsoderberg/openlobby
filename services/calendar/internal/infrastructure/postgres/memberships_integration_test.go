@@ -14,7 +14,7 @@ import (
 )
 
 func leave(store *Store, groupID, userID string) error {
-	return application.NewMemberships(store.Memberships(), systemclock.Clock{}).Leave(context.Background(), groupID, userID)
+	return application.NewMemberships(store.Memberships(), systemclock.Clock{}, noSignals{}).Leave(context.Background(), groupID, userID)
 }
 
 // seedFriday makes alex admin (oldest), other a member and a third member, in that join order.
@@ -229,7 +229,7 @@ func TestFormerMemberSeesInviteAsNonMemberAndCanJoinAgain(t *testing.T) {
 func TestMakeAdminStoresTheRoleAndAPromotedAdminCanPromoteAnother(t *testing.T) {
 	store := migratedStore(t)
 	seedFriday(t, store)
-	memberships := application.NewMemberships(store.Memberships(), systemclock.Clock{})
+	memberships := application.NewMemberships(store.Memberships(), systemclock.Clock{}, noSignals{})
 	ctx := context.Background()
 
 	if err := memberships.MakeAdmin(ctx, fridayID, alexID, otherID); err != nil {
@@ -252,7 +252,7 @@ func TestMakeAdminStoresTheRoleAndAPromotedAdminCanPromoteAnother(t *testing.T) 
 func TestMakeAdminRefusesANonAdminAndANonMember(t *testing.T) {
 	store := migratedStore(t)
 	seedFriday(t, store)
-	memberships := application.NewMemberships(store.Memberships(), systemclock.Clock{})
+	memberships := application.NewMemberships(store.Memberships(), systemclock.Clock{}, noSignals{})
 	ctx := context.Background()
 
 	if err := memberships.MakeAdmin(ctx, fridayID, otherID, nobodyID); !errors.Is(err, domain.ErrNotAllowed) {
@@ -278,7 +278,7 @@ func TestPromotedAdminCanRevokeALinkCreatedByAnotherMember(t *testing.T) {
 	if err := revoke(); !errors.Is(err, domain.ErrNotAllowed) {
 		t.Fatalf("revoke before promotion: %v, want ErrNotAllowed", err)
 	}
-	if err := application.NewMemberships(store.Memberships(), systemclock.Clock{}).MakeAdmin(ctx, fridayID, alexID, otherID); err != nil {
+	if err := application.NewMemberships(store.Memberships(), systemclock.Clock{}, noSignals{}).MakeAdmin(ctx, fridayID, alexID, otherID); err != nil {
 		t.Fatal(err)
 	}
 	if err := revoke(); err != nil {

@@ -50,9 +50,9 @@ The cost per change is one query plus at most one channel send per open stream o
 
 **6. Stream protocol.**
 - Response headers: `Content-Type: text/event-stream`, `Cache-Control: no-store`.
-- The handler subscribes before it writes the response headers, then flushes the headers. A change made after the subscription is therefore never missed. The client loads its data after the stream has opened, so no change falls into a gap.
+- The handler subscribes before it writes the response headers, then flushes the headers (in practice the first bytes are the `: keep-alive` line, Amendment 2026-12-01, point 14.1). A change made after the subscription is therefore never missed. The client loads its data after the stream has opened, so no change falls into a gap.
 - Heartbeat: a comment line every `liveHeartbeat` (25 seconds), below the 60-second edge timeout.
-- Lifetime: `liveMaxLifetime` (10 minutes). Then the server ends the stream and the browser's EventSource reconnects. The session is checked at connect only. The stream carries no data (what a logout means for it: Amendment 2026-12-01, point 12), so a logout takes full effect on every data request at once, and an open stream after logout ends within 10 minutes.
+- Lifetime: `liveMaxLifetime` (about 10 minutes; checked at each heartbeat, so 10:00 to 10:25, Amendment 2026-12-01, point 14.2). Then the server ends the stream and the browser's EventSource reconnects. The session is checked at connect only. The stream carries no data (what a logout means for it: Amendment 2026-12-01, point 12), so a logout takes full effect on every data request at once, and an open stream after logout ends within 10 minutes.
 
 **7. Client rules (ui-ux-expert, frontend module `live`).**
 - Open the stream, then load the data.
@@ -72,7 +72,7 @@ The cost per change is one query plus at most one channel send per open stream o
 **10. Calendar.** The stream handler clears the write deadline in the same way, because the calendar server has a 30-second `WriteTimeout` too.
 
 **11. Shutdown.** (Amended 2026-12-01, point 4.)
-- Calendar: on SIGTERM it closes all subscriptions before `server.Shutdown`. Otherwise shutdown would wait up to the 10-minute lifetime. Clients reconnect to the new container and reload. A test covers this.
+- Calendar: on SIGTERM it closes all subscriptions, concurrently with `server.Shutdown` and not strictly before it (Amendment 2026-12-01, point 14.6). Otherwise shutdown would wait up to the 10-minute lifetime. Clients reconnect to the new container and reload. A test covers this.
 - Gateway: superseded by Amendment 2026-12-01, point 4. On SIGTERM only the stream handlers are cancelled, not the base context, so ordinary requests still drain. Without the stream end, `Shutdown` would wait for the streams. The clients reconnect to the new container. The gateway code change is in L-2.
 
 **12. Edge (DevOps).** (Amended 2026-12-01, point 9.) A location for `/api/live-updates` with `proxy_buffering off;` and `proxy_http_version 1.1;`. It has no `limit_req`. The default 60-second `proxy_read_timeout` stays, because the heartbeat comes every 25 seconds. The smoke test covers it (L-3).
@@ -168,3 +168,11 @@ The notifier reads member IDs through the port `MemberIDReader` (`GroupMemberIDs
 **12. Logout and reconnect load.** After logout an open stream keeps delivering group IDs for up to 10 minutes. Accepted, because a signal is metadata only: it says that a group had a change, the membership is checked at each change, and no lobby data is sent. Ending the stream on logout would need a session check on each signal, which the design avoids. The reconnect reloads (one per stream every 10 minutes, about 2,160 per day for 15 tabs) are extra requests and are not in the log estimate of point 14.
 
 **13. Known limits in the test plan.** Names for the REQ-0017 criteria are in the table of point 10 (L-1 and L-4). The GroupMemberIDs integration test is required. "A successful write signals once, after the commit" is tested in two ways: a fake locker that runs fn and returns nil (application), and a real database integration test `TestSignalSeesCommittedLobby` in `postgres_integration_test.go`, where the signal handler reads the lobby back and finds it.
+
+**14. Build deviations (L-1, recorded 2026-12-02; code on branch `live-l1-calendar-gateway`).** Each one replaces the point it names. Reviewed and accepted.
+1. **First bytes (point 6).** The stream opens with a `: keep-alive` comment line. `httputil.ReverseProxy` passes the response headers on only with the first body bytes, so without it the open event would wait up to 25 seconds. Test: `TestFirstBytesBeforeFirstSignal`.
+2. **Lifetime (point 6).** One shared 25-second ticker per hub checks each stream's lifetime at its heartbeat. A stream ends between 10:00 and 10:25 after it opened; the contract says "about 10 minutes".
+3. **No `FlushInterval` change (point 9).** Go 1.27.3 flushes `text/event-stream` responses itself. Test: `TestLiveUpdatesDeliversSignalBeforeUpstreamEnds`.
+4. **Per-write deadlines (points 9 and 10).** Calendar sets `liveWriteTimeout` (10 seconds) before each write and flush (`TestStalledClientEndsTheStream`). The gateway `streaming` middleware wraps the writer in `boundedWriter` with `streamWriteTimeout` (10 seconds) before every write (`TestStreamWritesGetTheirOwnDeadline`). A stalled client cannot hold a stream or `Shutdown`.
+5. **Gateway access log (point 9).** The line of the live route is written in a defer, so a cut stream still logs its line. `http.ErrAbortHandler` keeps the status; any other panic logs 500 and is re-panicked. Ordinary routes log as before, except that an aborted or panicked response now gets a line.
+6. **Calendar shutdown (point 11).** The hub closes the subscriptions on `ctx.Done` concurrently with `server.Shutdown`, not strictly before it. Shutdown still waits for the handlers, which return when their subscriptions close.

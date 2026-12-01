@@ -13,11 +13,13 @@ import (
 	"net/url"
 	"os"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/pressly/goose/v3"
 
+	"openlobby/services/calendar/internal/application"
 	"openlobby/services/calendar/internal/domain"
 	"openlobby/services/calendar/migrations"
 )
@@ -444,5 +446,61 @@ func TestInviteLinksDownDropsTable(t *testing.T) {
 	}
 	if table.Valid {
 		t.Fatalf("invite_links still exists after down: %s", table.String)
+	}
+}
+
+// noSignals is a notifier for tests that do not look at live updates.
+type noSignals struct{}
+
+func (noSignals) GroupChanged(context.Context, string) {}
+
+func TestGroupMemberIDs(t *testing.T) {
+	store := migratedStore(t)
+	seedGroups(t, store)
+	ctx := context.Background()
+
+	sunday, err := store.Groups().GroupMemberIDs(ctx, sundayID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(sunday)
+	if want := []string{otherID, alexID}; !slices.Equal(sunday, want) {
+		t.Fatalf("Sunday members %v, want %v", sunday, want)
+	}
+	for _, groupID := range []string{emptyID, nobodyID} {
+		if ids, err := store.Groups().GroupMemberIDs(ctx, groupID); err != nil || len(ids) != 0 {
+			t.Fatalf("group %s: members %v, error %v; want none", groupID, ids, err)
+		}
+	}
+}
+
+// lobbyReadingNotifier reads the group's lobbies on its own connection when it is signalled.
+type lobbyReadingNotifier struct {
+	store *Store
+	seen  []domain.Lobby
+	err   error
+}
+
+func (n *lobbyReadingNotifier) GroupChanged(ctx context.Context, groupID string) {
+	n.seen, n.err = n.store.Lobbies().Upcoming(ctx, groupID, alexID, joinedAt)
+}
+
+// The signal comes after the commit, so another connection that reloads at the signal finds the new lobby (ADR 0019
+// Amendment 2026-12-01, point 13).
+func TestSignalSeesCommittedLobby(t *testing.T) {
+	store := migratedStore(t)
+	seedGroups(t, store)
+	notifier := &lobbyReadingNotifier{store: store}
+	lobbies := application.NewLobbies(application.SignalAfterCommit[application.LobbyTx](store.Lobbies(), notifier), store.Lobbies(), nil, nil, nil, fixedNow{joinedAt})
+	name, maxPlayers := "Chess", 2
+
+	created, err := lobbies.Create(context.Background(), domain.NewLobbyRequest{GroupID: fridayID, CreatorID: alexID,
+		StartsAt: joinedAt.Add(time.Hour), EndsAt: joinedAt.Add(2 * time.Hour), CustomGameName: &name, MaxPlayers: &maxPlayers})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if notifier.err != nil || len(notifier.seen) != 1 || notifier.seen[0].ID != created.ID {
+		t.Fatalf("at the signal: lobbies %v, error %v; want the created lobby", notifier.seen, notifier.err)
 	}
 }

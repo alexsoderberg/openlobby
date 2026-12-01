@@ -24,6 +24,7 @@ import (
 	"openlobby/services/calendar/internal/infrastructure/blizzard"
 	"openlobby/services/calendar/internal/infrastructure/blizzardcache"
 	"openlobby/services/calendar/internal/infrastructure/cryptotoken"
+	"openlobby/services/calendar/internal/infrastructure/live"
 	"openlobby/services/calendar/internal/infrastructure/postgres"
 	"openlobby/services/calendar/internal/infrastructure/systemclock"
 	"openlobby/services/calendar/internal/transport"
@@ -213,10 +214,13 @@ func serve(logger *slog.Logger) error {
 	invites := application.NewInviteLinks(repo, repo, store.InviteLinks(), cryptotoken.Generator{}, clock)
 	games := application.NewGames(repo, store.Games(), store.Games(), logger)
 	items := application.NewItems(store.DropLists(), catalog, logger)
-	lobbies := application.NewLobbies(store.Lobbies(), store.Lobbies(), store.Games(), directory, items, clock)
+	hub := live.NewHub(ctx, clock)
+	logger.InfoContext(ctx, "live updates run in process: run one calendar instance")
+	notifier := application.NewLiveNotifier(repo, hub, logger)
+	lobbies := application.NewLobbies(application.SignalAfterCommit[application.LobbyTx](store.Lobbies(), notifier), store.Lobbies(), store.Games(), directory, items, clock)
 	gameImages := application.NewGameImages(store.GameImages(), logger)
 	goals := application.NewGoals(store.Goals(), items)
-	handler := transport.NewRouter(groups, invites, games, gameImages, lobbies, application.NewMemberships(store.Memberships(), clock), application.NewPreferredGameRoles(store.PreferredGameRoles(), store.Games()), items, goals, application.NewAvatars(repo, directory), store.Ping, logger)
+	handler := transport.NewRouter(groups, invites, games, gameImages, lobbies, application.NewMemberships(store.Memberships(), clock, notifier), application.NewPreferredGameRoles(store.PreferredGameRoles(), store.Games()), items, goals, application.NewAvatars(repo, directory), hub, store.Ping, logger)
 	return listen(ctx, logger, cfg.httpAddr, handler)
 }
 

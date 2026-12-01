@@ -1142,6 +1142,12 @@ type GetItemIconParams struct {
 	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
 }
 
+// StreamLiveUpdatesParams defines parameters for StreamLiveUpdates.
+type StreamLiveUpdatesParams struct {
+	// XRequestId Correlation ID (ADR 0001). A valid value is kept and passed on. A missing or invalid value is replaced by a new one. The response always contains `X-Request-Id`.
+	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
+}
+
 // RemoveGoalParams defines parameters for RemoveGoal.
 type RemoveGoalParams struct {
 	// XRequestId Correlation ID (ADR 0001). A valid value is kept and passed on. A missing or invalid value is replaced by a new one. The response always contains `X-Request-Id`.
@@ -1312,6 +1318,9 @@ type ServerInterface interface {
 	// GetItemIcon Get the icon of an item
 	// (GET /api/items/{itemId}/icon)
 	GetItemIcon(w http.ResponseWriter, r *http.Request, itemId ItemIdPath, params GetItemIconParams)
+	// StreamLiveUpdates Stream the live update signals
+	// (GET /api/live-updates)
+	StreamLiveUpdates(w http.ResponseWriter, r *http.Request, params StreamLiveUpdatesParams)
 	// RemoveGoal Remove a goal
 	// (DELETE /api/users/me/games/{gameId}/goals/{itemId})
 	RemoveGoal(w http.ResponseWriter, r *http.Request, gameId GameIdPath, itemId ItemIdPath, params RemoveGoalParams)
@@ -3138,6 +3147,47 @@ func (siw *ServerInterfaceWrapper) GetItemIcon(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// StreamLiveUpdates operation middleware
+func (siw *ServerInterfaceWrapper) StreamLiveUpdates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params StreamLiveUpdatesParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Request-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Request-Id")]; found {
+		var XRequestId RequestIdHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Request-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", valueList[0], &XRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Request-Id", Err: err})
+			return
+		}
+
+		params.XRequestId = &XRequestId
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StreamLiveUpdates(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RemoveGoal operation middleware
 func (siw *ServerInterfaceWrapper) RemoveGoal(w http.ResponseWriter, r *http.Request) {
 
@@ -3607,6 +3657,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/users/me/goals", wrapper.GetGoals)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/users/me/games/{gameId}/goals/{itemId}", wrapper.RemoveGoal)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/users/me/games/{gameId}/goals/{itemId}", wrapper.AddGoal)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/live-updates", wrapper.StreamLiveUpdates)
 
 	return m
 }
@@ -6737,6 +6788,93 @@ func (response GetItemIcon503JSONResponse) VisitGetItemIconResponse(w http.Respo
 	return err
 }
 
+type StreamLiveUpdatesRequestObject struct {
+	Params StreamLiveUpdatesParams
+}
+
+type StreamLiveUpdatesResponseObject interface {
+	VisitStreamLiveUpdatesResponse(w http.ResponseWriter) error
+}
+
+type StreamLiveUpdates200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type StreamLiveUpdates200TexteventStreamResponse struct {
+	Body          io.Reader
+	Headers       StreamLiveUpdates200ResponseHeaders
+	ContentLength int64
+}
+
+func (response StreamLiveUpdates200TexteventStreamResponse) VisitStreamLiveUpdatesResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/event-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		// If w doesn't support flushing, fall back to io.Copy.
+		_, err := io.Copy(w, response.Body)
+		return err
+	}
+	// text/event-stream messages are typically small; use a
+	// modest buffer and flush after each chunk so clients see
+	// events immediately instead of waiting on OS buffering.
+	buf := make([]byte, 4096)
+	for {
+		n, err := response.Body.Read(buf)
+		if n > 0 {
+			if _, writeErr := w.Write(buf[:n]); writeErr != nil {
+				return writeErr
+			}
+			flusher.Flush()
+		}
+		if err != nil {
+			if err == io.EOF {
+				return nil
+			}
+			return err
+		}
+	}
+}
+
+type StreamLiveUpdates401JSONResponse struct{ UnauthenticatedJSONResponse }
+
+func (response StreamLiveUpdates401JSONResponse) VisitStreamLiveUpdatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StreamLiveUpdates500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response StreamLiveUpdates500JSONResponse) VisitStreamLiveUpdatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RemoveGoalRequestObject struct {
 	GameId GameIdPath `json:"gameId"`
 	ItemId ItemIdPath `json:"itemId"`
@@ -7346,6 +7484,9 @@ type StrictServerInterface interface {
 	// GetItemIcon Get the icon of an item
 	// (GET /api/items/{itemId}/icon)
 	GetItemIcon(ctx context.Context, request GetItemIconRequestObject) (GetItemIconResponseObject, error)
+	// StreamLiveUpdates Stream the live update signals
+	// (GET /api/live-updates)
+	StreamLiveUpdates(ctx context.Context, request StreamLiveUpdatesRequestObject) (StreamLiveUpdatesResponseObject, error)
 	// RemoveGoal Remove a goal
 	// (DELETE /api/users/me/games/{gameId}/goals/{itemId})
 	RemoveGoal(ctx context.Context, request RemoveGoalRequestObject) (RemoveGoalResponseObject, error)
@@ -8373,6 +8514,32 @@ func (sh *strictHandler) GetItemIcon(w http.ResponseWriter, r *http.Request, ite
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetItemIconResponseObject); ok {
 		if err := validResponse.VisitGetItemIconResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StreamLiveUpdates operation middleware
+func (sh *strictHandler) StreamLiveUpdates(w http.ResponseWriter, r *http.Request, params StreamLiveUpdatesParams) {
+	var request StreamLiveUpdatesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.StreamLiveUpdates(ctx, request.(StreamLiveUpdatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StreamLiveUpdates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StreamLiveUpdatesResponseObject); ok {
+		if err := validResponse.VisitStreamLiveUpdatesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
