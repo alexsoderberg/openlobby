@@ -15,6 +15,7 @@ export const testUser: AuthUser = {
   userId: "5f0c2e1a-9b7d-4c1e-8a3f-1d2e3f4a5b6c",
   displayName: "Maja Lind",
   isSystemAdmin: false,
+  hasAvatar: false,
 };
 
 /** A fake of the port. By default the caller is logged out. */

@@ -64,6 +64,7 @@ func newTestAdapter(t *testing.T, fake *fakeDiscord) *Adapter {
 		authorize: server.URL + "/authorize",
 		token:     server.URL + "/token",
 		user:      server.URL + "/user",
+		cdn:       server.URL,
 	}
 	return newWithEndpoints(Config{ClientID: "id", ClientSecret: "secret", RedirectURI: "https://localhost/cb"},
 		urls, server.Client())
@@ -88,13 +89,13 @@ func TestExchangeReturnsIdentityAndSendsVerifier(t *testing.T) {
 	fake := &fakeDiscord{
 		tokenStatus: http.StatusOK,
 		userStatus:  http.StatusOK,
-		userBody:    `{"id":"111","username":"alex","global_name":"Alex S"}`,
+		userBody:    `{"id":"111","username":"alex","global_name":"Alex S","avatar":"` + stillHash + `"}`,
 	}
 	identity, err := newTestAdapter(t, fake).Exchange(context.Background(), "code-1", "verifier-1")
 	if err != nil {
 		t.Fatalf("Exchange: %v", err)
 	}
-	want := application.ExternalIdentity{Provider: "discord", SubjectID: "111", DisplayName: "Alex S"}
+	want := application.ExternalIdentity{Provider: "discord", SubjectID: "111", DisplayName: "Alex S", AvatarRef: stillHash}
 	if identity != want {
 		t.Fatalf("identity = %+v, want %+v", identity, want)
 	}
@@ -108,13 +109,16 @@ func TestExchangeReturnsIdentityAndSendsVerifier(t *testing.T) {
 
 func TestDisplayNameFallsBackToUsername(t *testing.T) {
 	fake := &fakeDiscord{tokenStatus: http.StatusOK, userStatus: http.StatusOK,
-		userBody: `{"id":"111","username":"alex","global_name":null}`}
+		userBody: `{"id":"111","username":"alex","global_name":null,"avatar":null}`}
 	identity, err := newTestAdapter(t, fake).Exchange(context.Background(), "c", "v")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if identity.DisplayName != "alex" {
 		t.Fatalf("display name %q, want the username", identity.DisplayName)
+	}
+	if identity.AvatarRef != "" {
+		t.Fatalf("avatar ref %q, want empty for a user without a picture", identity.AvatarRef)
 	}
 }
 

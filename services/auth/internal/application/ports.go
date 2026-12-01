@@ -32,6 +32,32 @@ type ExternalIdentity struct {
 	Provider    string
 	SubjectID   string
 	DisplayName string
+	// AvatarRef is the provider's reference to the user's picture, empty when the user has none (ADR 0018).
+	AvatarRef string
+}
+
+// AvatarSource fetches the picture of an identity from its provider (ADR 0018). The application checks the bytes and
+// their size again, because the port does not promise them.
+type AvatarSource interface {
+	Fetch(ctx context.Context, identity ExternalIdentity) ([]byte, error)
+}
+
+// AvatarRepository stores at most one picture per user (ADR 0018).
+type AvatarRepository interface {
+	// Save stores the picture of the user, replacing any earlier one.
+	Save(ctx context.Context, userID string, image []byte) error
+	// Delete removes the picture of the user. Deleting a missing picture is not an error.
+	Delete(ctx context.Context, userID string) error
+	// Exists reports whether the user has a picture, without reading it.
+	Exists(ctx context.Context, userID string) (bool, error)
+	// Find returns the picture of the user, or domain.ErrNotFound.
+	Find(ctx context.Context, userID string) ([]byte, error)
+}
+
+// UserProfile is a user with the facts that the user lookup returns (ADR 0003, ADR 0018).
+type UserProfile struct {
+	domain.User
+	HasAvatar bool
 }
 
 // UserRepository stores member accounts.
@@ -39,7 +65,7 @@ type UserRepository interface {
 	// Upsert creates the user of the identity, or updates its display name (ADR 0005, step 6).
 	Upsert(ctx context.Context, identity ExternalIdentity) (domain.User, error)
 	FindByID(ctx context.Context, userID string) (domain.User, error)
-	FindByIDs(ctx context.Context, userIDs []string) ([]domain.User, error)
+	FindByIDs(ctx context.Context, userIDs []string) ([]UserProfile, error)
 }
 
 // SessionRepository stores sessions by the hash of their token.

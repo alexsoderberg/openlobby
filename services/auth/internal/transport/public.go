@@ -127,6 +127,7 @@ func (h publicHandler) GetCurrentUser(ctx context.Context, _ publicapi.GetCurren
 		UserId:        id,
 		DisplayName:   account.DisplayName,
 		IsSystemAdmin: account.IsSystemAdmin,
+		HasAvatar:     account.HasAvatar,
 	}, nil
 }
 

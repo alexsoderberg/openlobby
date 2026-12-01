@@ -16,13 +16,17 @@ type Memory struct {
 	Now  time.Time
 	Down bool
 	// Failure is returned by every call when set. It stands for an unexpected error (a bug), not an outage.
-	Failure  error
-	Identity *Identity
+	Failure      error
+	Identity     *Identity
+	AvatarSource *AvatarSource
+	// AvatarExistsCalls counts the picture flag queries, so tests can check that a path skips them.
+	AvatarExistsCalls int
 
 	users    map[string]domain.User
 	subjects map[string]string
 	sessions map[string]domain.Session
 	attempts map[string]attempt
+	avatars  map[string][]byte
 	counter  int
 }
 
@@ -34,26 +38,30 @@ type attempt struct {
 // New returns an empty store whose clock shows now.
 func New(now time.Time) *Memory {
 	return &Memory{
-		Now:      now,
-		Identity: &Identity{},
-		users:    map[string]domain.User{},
-		subjects: map[string]string{},
-		sessions: map[string]domain.Session{},
-		attempts: map[string]attempt{},
+		Now:          now,
+		Identity:     &Identity{},
+		AvatarSource: &AvatarSource{},
+		users:        map[string]domain.User{},
+		subjects:     map[string]string{},
+		sessions:     map[string]domain.Session{},
+		attempts:     map[string]attempt{},
+		avatars:      map[string][]byte{},
 	}
 }
 
 // Ports wires the store into application ports with the given system admins.
 func (m *Memory) Ports(admins domain.SystemAdmins) application.Ports {
 	return application.Ports{
-		Identity: m.Identity,
-		Users:    usersView{m},
-		Sessions: sessionsView{m},
-		Attempts: attemptsView{m},
-		Tx:       txView{m},
-		Clock:    clockView{m},
-		Tokens:   tokensView{m},
-		Admins:   admins,
+		Identity:     m.Identity,
+		AvatarSource: m.AvatarSource,
+		Users:        usersView{m},
+		Avatars:      avatarsView{m},
+		Sessions:     sessionsView{m},
+		Attempts:     attemptsView{m},
+		Tx:           txView{m},
+		Clock:        clockView{m},
+		Tokens:       tokensView{m},
+		Admins:       admins,
 	}
 }
 
@@ -65,6 +73,15 @@ func (m *Memory) AttemptCount() int { return len(m.attempts) }
 
 // UserCount returns the number of stored users.
 func (m *Memory) UserCount() int { return len(m.users) }
+
+// Avatar returns the stored picture of a user and whether there is one.
+func (m *Memory) Avatar(userID string) ([]byte, bool) {
+	image, exists := m.avatars[userID]
+	return image, exists
+}
+
+// SetAvatar stores a picture directly, as an earlier login would have.
+func (m *Memory) SetAvatar(userID string, image []byte) { m.avatars[userID] = image }
 
 func (m *Memory) unavailable() error {
 	if m.Down {
@@ -92,6 +109,19 @@ func (i *Identity) Exchange(_ context.Context, _, codeVerifier string) (applicat
 		return application.ExternalIdentity{}, i.Err
 	}
 	return i.Result, nil
+}
+
+// AvatarSource is a fake picture source. Fetch returns Image, or Err when it is set.
+type AvatarSource struct {
+	Image []byte
+	Err   error
+	Calls int
+}
+
+// Fetch counts the call and returns the configured result.
+func (a *AvatarSource) Fetch(context.Context, application.ExternalIdentity) ([]byte, error) {
+	a.Calls++
+	return a.Image, a.Err
 }
 
 type clockView struct{ m *Memory }
@@ -147,17 +177,18 @@ func (u usersView) FindByID(_ context.Context, userID string) (domain.User, erro
 	return user, nil
 }
 
-func (u usersView) FindByIDs(_ context.Context, userIDs []string) ([]domain.User, error) {
+func (u usersView) FindByIDs(_ context.Context, userIDs []string) ([]application.UserProfile, error) {
 	if err := u.m.unavailable(); err != nil {
 		return nil, err
 	}
-	var users []domain.User
+	var users []application.UserProfile
 	seen := map[string]bool{}
 	for _, id := range userIDs {
 		user, exists := u.m.users[id]
 		if exists && !seen[id] {
 			seen[id] = true
-			users = append(users, user)
+			_, hasAvatar := u.m.avatars[id]
+			users = append(users, application.UserProfile{User: user, HasAvatar: hasAvatar})
 		}
 	}
 	return users, nil
@@ -239,4 +270,42 @@ func (a attemptsView) DeleteExpired(_ context.Context, now time.Time) error {
 		}
 	}
 	return nil
+}
+
+type avatarsView struct{ m *Memory }
+
+func (a avatarsView) Save(_ context.Context, userID string, image []byte) error {
+	if err := a.m.unavailable(); err != nil {
+		return err
+	}
+	a.m.avatars[userID] = image
+	return nil
+}
+
+func (a avatarsView) Delete(_ context.Context, userID string) error {
+	if err := a.m.unavailable(); err != nil {
+		return err
+	}
+	delete(a.m.avatars, userID)
+	return nil
+}
+
+func (a avatarsView) Exists(_ context.Context, userID string) (bool, error) {
+	a.m.AvatarExistsCalls++
+	if err := a.m.unavailable(); err != nil {
+		return false, err
+	}
+	_, exists := a.m.avatars[userID]
+	return exists, nil
+}
+
+func (a avatarsView) Find(_ context.Context, userID string) ([]byte, error) {
+	if err := a.m.unavailable(); err != nil {
+		return nil, err
+	}
+	image, exists := a.m.avatars[userID]
+	if !exists {
+		return nil, domain.ErrNotFound
+	}
+	return image, nil
 }

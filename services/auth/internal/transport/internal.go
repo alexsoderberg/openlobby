@@ -1,12 +1,16 @@
 package transport
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"log/slog"
 
 	"openlobby/pkg/requestid"
 	"openlobby/services/auth/internal/application"
+	"openlobby/services/auth/internal/domain"
 	internalapi "openlobby/services/auth/internal/transport/gen/internalapi"
 )
 
@@ -69,9 +73,54 @@ func (h internalHandler) LookupUsers(ctx context.Context, request internalapi.Lo
 		if err != nil {
 			return nil, errors.Join(err, errors.New("stored user id is not a uuid"))
 		}
-		names = append(names, internalapi.UserName{UserId: id, DisplayName: user.DisplayName})
+		names = append(names, internalapi.UserName{UserId: id, DisplayName: user.DisplayName, HasAvatar: user.HasAvatar})
 	}
 	return internalapi.LookupUsers200JSONResponse{Users: names}, nil
+}
+
+// Header values of a picture answer (ADR 0018, point 3). The browser revalidates every view with the ETag.
+const (
+	avatarCacheControl = "private, no-cache"
+	noSniff            = "nosniff"
+)
+
+// GetUserAvatarInternal sends a user's picture to calendar, which has checked who may see it (ADR 0018). An invalid
+// ID, an unknown user and no picture give the same 404.
+func (h internalHandler) GetUserAvatarInternal(ctx context.Context, request internalapi.GetUserAvatarInternalRequestObject) (internalapi.GetUserAvatarInternalResponseObject, error) {
+	notFound := internalapi.GetUserAvatarInternal404JSONResponse{Error: internalErrorBody(ctx, internalapi.ErrorBodyCodeAvatarNotFound)}
+	if _, err := parseUUID(request.UserId); err != nil {
+		return notFound, nil
+	}
+	image, err := h.auth.Avatar(ctx, request.UserId)
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
+		return notFound, nil
+	case isUnavailable(err):
+		return internalapi.GetUserAvatarInternal503JSONResponse{ServiceUnavailableJSONResponse: internalapi.ServiceUnavailableJSONResponse{
+			Error: internalErrorBody(ctx, internalapi.ErrorBodyCodeServiceUnavailable),
+		}}, nil
+	case err != nil:
+		return nil, err
+	}
+	return pictureResponse(image, request.Params.IfNoneMatch), nil
+}
+
+// pictureResponse is 304 when ifNoneMatch is the picture's ETag, otherwise 200 with the bytes (ADR 0018, point 3).
+func pictureResponse(image []byte, ifNoneMatch *string) internalapi.GetUserAvatarInternalResponseObject {
+	sum := sha256.Sum256(image)
+	etag, cacheControl, noSniffValue := `"`+hex.EncodeToString(sum[:])+`"`, avatarCacheControl, noSniff
+	if ifNoneMatch != nil && *ifNoneMatch == etag {
+		return internalapi.GetUserAvatarInternal304Response{Headers: internalapi.GetUserAvatarInternal304ResponseHeaders{
+			CacheControl: &cacheControl, ETag: &etag, XContentTypeOptions: &noSniffValue,
+		}}
+	}
+	return internalapi.GetUserAvatarInternal200ImagepngResponse{
+		Body:          bytes.NewReader(image),
+		ContentLength: int64(len(image)),
+		Headers: internalapi.GetUserAvatarInternal200ResponseHeaders{
+			CacheControl: &cacheControl, ETag: &etag, XContentTypeOptions: &noSniffValue,
+		},
+	}
 }
 
 func internalErrorBody(ctx context.Context, code internalapi.ErrorBodyCode) internalapi.ErrorBody {

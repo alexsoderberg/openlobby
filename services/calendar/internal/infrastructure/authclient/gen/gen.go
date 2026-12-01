@@ -19,6 +19,7 @@ import (
 
 // Defines values for ErrorBodyCode.
 const (
+	ErrorBodyCodeAvatarNotFound     ErrorBodyCode = "avatar_not_found"
 	ErrorBodyCodeInternalError      ErrorBodyCode = "internal_error"
 	ErrorBodyCodeInvalidRequest     ErrorBodyCode = "invalid_request"
 	ErrorBodyCodeServiceUnavailable ErrorBodyCode = "service_unavailable"
@@ -28,6 +29,8 @@ const (
 // Valid indicates whether the value is a known member of the ErrorBodyCode enum.
 func (e ErrorBodyCode) Valid() bool {
 	switch e {
+	case ErrorBodyCodeAvatarNotFound:
+		return true
 	case ErrorBodyCodeInternalError:
 		return true
 	case ErrorBodyCodeInvalidRequest:
@@ -76,8 +79,11 @@ type SessionValidation struct {
 // UserName defines model for UserName.
 type UserName struct {
 	// DisplayName Display name read at the latest login.
-	DisplayName string             `json:"displayName"`
-	UserId      openapi_types.UUID `json:"userId"`
+	DisplayName string `json:"displayName"`
+
+	// HasAvatar True if `auth` holds a picture of the user (ADR 0018). Read in the same query as the name.
+	HasAvatar bool               `json:"hasAvatar"`
+	UserId    openapi_types.UUID `json:"userId"`
 }
 
 // UserNameList defines model for UserNameList.
@@ -110,6 +116,15 @@ type ValidateSessionParams struct {
 type LookupUsersParams struct {
 	// XRequestId Correlation ID (ADR 0001). A valid value is kept and passed on. A missing or invalid value is replaced by a new one. The response always contains `X-Request-Id`.
 	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
+}
+
+// GetUserAvatarInternalParams defines parameters for GetUserAvatarInternal.
+type GetUserAvatarInternalParams struct {
+	// XRequestId Correlation ID (ADR 0001). A valid value is kept and passed on. A missing or invalid value is replaced by a new one. The response always contains `X-Request-Id`.
+	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
+
+	// IfNoneMatch The `ETag` of a picture the caller already has.
+	IfNoneMatch *string `json:"If-None-Match,omitempty"`
 }
 
 // ValidateSessionJSONRequestBody defines body for ValidateSession for application/json ContentType.
@@ -235,6 +250,16 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /internal/users/lookup (the `LookupUsers` operationId).
 	LookupUsers(ctx context.Context, params *LookupUsersParams, body LookupUsersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUserAvatarInternal Get a user's picture (INTERNAL, called by calendar)
+	//
+	// Returns the picture that `auth` took at the user's latest login, as PNG (ADR 0018).
+	// There is no session and no membership check here: `calendar` decides who may see a picture. The gateway answers every `/internal/*` path from clients with 404 (ADR 0002).
+	// An `If-None-Match` equal to the current `ETag` gives 304 without a body. Only one exact tag is compared; `calendar` passes on nothing else.
+	// A `userId` in invalid form, an unknown user and a user without a picture all give 404 `avatar_not_found`.
+	//
+	// Corresponds with GET /internal/users/{userId}/avatar (the `GetUserAvatarInternal` operationId).
+	GetUserAvatarInternal(ctx context.Context, userId string, params *GetUserAvatarInternalParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // ValidateSessionWithBody Validate session (INTERNAL, called by gateway)
@@ -311,6 +336,26 @@ func (c *Client) LookupUsersWithBody(ctx context.Context, params *LookupUsersPar
 // Corresponds with POST /internal/users/lookup (the `LookupUsers` operationId).
 func (c *Client) LookupUsers(ctx context.Context, params *LookupUsersParams, body LookupUsersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewLookupUsersRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetUserAvatarInternal Get a user's picture (INTERNAL, called by calendar)
+//
+// Returns the picture that `auth` took at the user's latest login, as PNG (ADR 0018).
+// There is no session and no membership check here: `calendar` decides who may see a picture. The gateway answers every `/internal/*` path from clients with 404 (ADR 0002).
+// An `If-None-Match` equal to the current `ETag` gives 304 without a body. Only one exact tag is compared; `calendar` passes on nothing else.
+// A `userId` in invalid form, an unknown user and a user without a picture all give 404 `avatar_not_found`.
+//
+// Corresponds with GET /internal/users/{userId}/avatar (the `GetUserAvatarInternal` operationId).
+func (c *Client) GetUserAvatarInternal(ctx context.Context, userId string, params *GetUserAvatarInternalParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUserAvatarInternalRequest(c.Server, userId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -431,6 +476,66 @@ func NewLookupUsersRequestWithBody(server string, params *LookupUsersParams, con
 	return req, nil
 }
 
+// NewGetUserAvatarInternalRequest constructs an http.Request for the GetUserAvatarInternal method
+func NewGetUserAvatarInternalRequest(server string, userId string, params *GetUserAvatarInternalParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "userId", userId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/internal/users/%s/avatar", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.XRequestId != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *params.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Request-Id", headerParam0)
+		}
+
+		if params.IfNoneMatch != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "If-None-Match", *params.IfNoneMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-None-Match", headerParam1)
+		}
+
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -518,6 +623,18 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /internal/users/lookup (the `LookupUsers` operationId).
 	LookupUsersWithResponse(ctx context.Context, params *LookupUsersParams, body LookupUsersJSONRequestBody, reqEditors ...RequestEditorFn) (*LookupUsersResponse, error)
+
+	// GetUserAvatarInternalWithResponse Get a user's picture (INTERNAL, called by calendar)
+	//
+	// Returns the picture that `auth` took at the user's latest login, as PNG (ADR 0018).
+	// There is no session and no membership check here: `calendar` decides who may see a picture. The gateway answers every `/internal/*` path from clients with 404 (ADR 0002).
+	// An `If-None-Match` equal to the current `ETag` gives 304 without a body. Only one exact tag is compared; `calendar` passes on nothing else.
+	// A `userId` in invalid form, an unknown user and a user without a picture all give 404 `avatar_not_found`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /internal/users/{userId}/avatar (the `GetUserAvatarInternal` operationId).
+	GetUserAvatarInternalWithResponse(ctx context.Context, userId string, params *GetUserAvatarInternalParams, reqEditors ...RequestEditorFn) (*GetUserAvatarInternalResponse, error)
 }
 
 type ValidateSessionResponse struct {
@@ -651,6 +768,79 @@ func (r LookupUsersResponse) ContentType() string {
 	return ""
 }
 
+// GetUserAvatarInternalResponse200Headers the declared response headers of an HTTP 200 response for GetUserAvatarInternal
+type GetUserAvatarInternalResponse200Headers struct {
+	CacheControl        *string
+	ETag                *string
+	XContentTypeOptions *string
+}
+
+// GetUserAvatarInternalResponse304Headers the declared response headers of an HTTP 304 response for GetUserAvatarInternal
+type GetUserAvatarInternalResponse304Headers struct {
+	CacheControl        *string
+	ETag                *string
+	XContentTypeOptions *string
+}
+
+type GetUserAvatarInternalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetUserAvatarInternalResponse200Headers
+	// Headers304 the parsed response headers for an HTTP 304 response
+	Headers304 *GetUserAvatarInternalResponse304Headers
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetUserAvatarInternalResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetUserAvatarInternalResponse) GetJSON500() *InternalError {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetUserAvatarInternalResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetUserAvatarInternalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUserAvatarInternalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUserAvatarInternalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetUserAvatarInternalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // ValidateSessionWithBodyWithResponse Validate session (INTERNAL, called by gateway)
 //
 // Takes the session's token (the cookie value) and returns the user's ID and system admin role.
@@ -717,6 +907,24 @@ func (c *ClientWithResponses) LookupUsersWithResponse(ctx context.Context, param
 		return nil, err
 	}
 	return ParseLookupUsersResponse(rsp)
+}
+
+// GetUserAvatarInternalWithResponse Get a user's picture (INTERNAL, called by calendar)
+//
+// Returns the picture that `auth` took at the user's latest login, as PNG (ADR 0018).
+// There is no session and no membership check here: `calendar` decides who may see a picture. The gateway answers every `/internal/*` path from clients with 404 (ADR 0002).
+// An `If-None-Match` equal to the current `ETag` gives 304 without a body. Only one exact tag is compared; `calendar` passes on nothing else.
+// A `userId` in invalid form, an unknown user and a user without a picture all give 404 `avatar_not_found`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /internal/users/{userId}/avatar (the `GetUserAvatarInternal` operationId).
+func (c *ClientWithResponses) GetUserAvatarInternalWithResponse(ctx context.Context, userId string, params *GetUserAvatarInternalParams, reqEditors ...RequestEditorFn) (*GetUserAvatarInternalResponse, error) {
+	rsp, err := c.GetUserAvatarInternal(ctx, userId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUserAvatarInternalResponse(rsp)
 }
 
 // ParseValidateSessionResponse parses an HTTP response from a ValidateSessionWithResponse call
@@ -815,6 +1023,100 @@ func ParseLookupUsersResponse(rsp *http.Response) (*LookupUsersResponse, error) 
 		}
 		response.JSON503 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseGetUserAvatarInternalResponse parses an HTTP response from a GetUserAvatarInternalWithResponse call
+func ParseGetUserAvatarInternalResponse(rsp *http.Response) (*GetUserAvatarInternalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUserAvatarInternalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 304:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetUserAvatarInternalResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("X-Content-Type-Options"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Content-Type-Options", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XContentTypeOptions = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 304:
+		var headers GetUserAvatarInternalResponse304Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("X-Content-Type-Options"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Content-Type-Options", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XContentTypeOptions = &value
+		}
+		response.Headers304 = &headers
 	}
 
 	return response, nil

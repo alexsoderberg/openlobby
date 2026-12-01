@@ -15,6 +15,9 @@ type userRepo struct{ store *Store }
 // sessionRepo implements application.SessionRepository on the store.
 type sessionRepo struct{ store *Store }
 
+// avatarRepo implements application.AvatarRepository on the store.
+type avatarRepo struct{ store *Store }
+
 // attemptRepo implements application.LoginAttemptRepository on the store.
 type attemptRepo struct{ store *Store }
 
@@ -43,10 +46,11 @@ func (r userRepo) FindByID(ctx context.Context, userID string) (domain.User, err
 	return user, translate(err)
 }
 
-// FindByIDs returns the users among userIDs in one query. Unknown IDs are left out.
-func (r userRepo) FindByIDs(ctx context.Context, userIDs []string) (users []domain.User, err error) {
+// FindByIDs returns the users among userIDs with their picture flag in one query (ADR 0018). Unknown IDs are left out.
+func (r userRepo) FindByIDs(ctx context.Context, userIDs []string) (users []application.UserProfile, err error) {
 	rows, err := r.store.conn(ctx).QueryContext(ctx, `
-		SELECT id::text, provider, provider_subject_id, display_name
+		SELECT id::text, provider, provider_subject_id, display_name,
+			EXISTS (SELECT 1 FROM user_avatars WHERE user_avatars.user_id = users.id)
 		FROM users WHERE id = ANY($1::uuid[])`,
 		userIDs,
 	)
@@ -55,13 +59,45 @@ func (r userRepo) FindByIDs(ctx context.Context, userIDs []string) (users []doma
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
-		var user domain.User
-		if err := rows.Scan(&user.ID, &user.Provider, &user.ProviderSubjectID, &user.DisplayName); err != nil {
+		var user application.UserProfile
+		if err := rows.Scan(&user.ID, &user.Provider, &user.ProviderSubjectID, &user.DisplayName, &user.HasAvatar); err != nil {
 			return nil, translate(err)
 		}
 		users = append(users, user)
 	}
 	return users, translate(rows.Err())
+}
+
+// Save stores the picture of the user, replacing any earlier one.
+func (r avatarRepo) Save(ctx context.Context, userID string, image []byte) error {
+	_, err := r.store.conn(ctx).ExecContext(ctx, `
+		INSERT INTO user_avatars (user_id, image) VALUES ($1, $2)
+		ON CONFLICT (user_id) DO UPDATE SET image = EXCLUDED.image`,
+		userID, image,
+	)
+	return translate(err)
+}
+
+// Delete removes the picture of the user. Deleting a missing picture is not an error.
+func (r avatarRepo) Delete(ctx context.Context, userID string) error {
+	_, err := r.store.conn(ctx).ExecContext(ctx, `DELETE FROM user_avatars WHERE user_id = $1`, userID)
+	return translate(err)
+}
+
+// Exists reports whether the user has a picture.
+func (r avatarRepo) Exists(ctx context.Context, userID string) (bool, error) {
+	var exists bool
+	err := r.store.conn(ctx).QueryRowContext(ctx, `
+		SELECT EXISTS (SELECT 1 FROM user_avatars WHERE user_id = $1)`, userID,
+	).Scan(&exists)
+	return exists, translate(err)
+}
+
+// Find returns the picture of the user, or domain.ErrNotFound.
+func (r avatarRepo) Find(ctx context.Context, userID string) ([]byte, error) {
+	var image []byte
+	err := r.store.conn(ctx).QueryRowContext(ctx, `SELECT image FROM user_avatars WHERE user_id = $1`, userID).Scan(&image)
+	return image, translate(err)
 }
 
 // Insert stores a session by the hash of its token.

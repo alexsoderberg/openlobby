@@ -34,8 +34,9 @@ func Open(databaseURL string, maxConnections int) (*Store, error) {
 	return &Store{db: db}, nil
 }
 
-// Users, Sessions and Attempts are the repositories that the application ports use.
+// Users, Avatars, Sessions and Attempts are the repositories that the application ports use.
 func (s *Store) Users() userRepo       { return userRepo{s} }
+func (s *Store) Avatars() avatarRepo   { return avatarRepo{s} }
 func (s *Store) Sessions() sessionRepo { return sessionRepo{s} }
 func (s *Store) Attempts() attemptRepo { return attemptRepo{s} }
 

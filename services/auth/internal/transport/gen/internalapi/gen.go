@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 
 	"github.com/oapi-codegen/runtime"
@@ -18,6 +19,7 @@ import (
 
 // Defines values for ErrorBodyCode.
 const (
+	ErrorBodyCodeAvatarNotFound     ErrorBodyCode = "avatar_not_found"
 	ErrorBodyCodeInternalError      ErrorBodyCode = "internal_error"
 	ErrorBodyCodeInvalidRequest     ErrorBodyCode = "invalid_request"
 	ErrorBodyCodeServiceUnavailable ErrorBodyCode = "service_unavailable"
@@ -27,6 +29,8 @@ const (
 // Valid indicates whether the value is a known member of the ErrorBodyCode enum.
 func (e ErrorBodyCode) Valid() bool {
 	switch e {
+	case ErrorBodyCodeAvatarNotFound:
+		return true
 	case ErrorBodyCodeInternalError:
 		return true
 	case ErrorBodyCodeInvalidRequest:
@@ -75,8 +79,11 @@ type SessionValidation struct {
 // UserName defines model for UserName.
 type UserName struct {
 	// DisplayName Display name read at the latest login.
-	DisplayName string             `json:"displayName"`
-	UserId      openapi_types.UUID `json:"userId"`
+	DisplayName string `json:"displayName"`
+
+	// HasAvatar True if `auth` holds a picture of the user (ADR 0018). Read in the same query as the name.
+	HasAvatar bool               `json:"hasAvatar"`
+	UserId    openapi_types.UUID `json:"userId"`
 }
 
 // UserNameList defines model for UserNameList.
@@ -111,6 +118,15 @@ type LookupUsersParams struct {
 	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
 }
 
+// GetUserAvatarInternalParams defines parameters for GetUserAvatarInternal.
+type GetUserAvatarInternalParams struct {
+	// XRequestId Correlation ID (ADR 0001). A valid value is kept and passed on. A missing or invalid value is replaced by a new one. The response always contains `X-Request-Id`.
+	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
+
+	// IfNoneMatch The `ETag` of a picture the caller already has.
+	IfNoneMatch *string `json:"If-None-Match,omitempty"`
+}
+
 // ValidateSessionJSONRequestBody defines body for ValidateSession for application/json ContentType.
 type ValidateSessionJSONRequestBody = ValidateSessionRequest
 
@@ -125,6 +141,9 @@ type ServerInterface interface {
 	// LookupUsers Look up display names for users (INTERNAL, called by calendar)
 	// (POST /internal/users/lookup)
 	LookupUsers(w http.ResponseWriter, r *http.Request, params LookupUsersParams)
+	// GetUserAvatarInternal Get a user's picture (INTERNAL, called by calendar)
+	// (GET /internal/users/{userId}/avatar)
+	GetUserAvatarInternal(w http.ResponseWriter, r *http.Request, userId string, params GetUserAvatarInternalParams)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -209,6 +228,75 @@ func (siw *ServerInterfaceWrapper) LookupUsers(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.LookupUsers(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetUserAvatarInternal operation middleware
+func (siw *ServerInterfaceWrapper) GetUserAvatarInternal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetUserAvatarInternalParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Request-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Request-Id")]; found {
+		var XRequestId RequestIdHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Request-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", valueList[0], &XRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Request-Id", Err: err})
+			return
+		}
+
+		params.XRequestId = &XRequestId
+
+	}
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUserAvatarInternal(w, r, userId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -340,6 +428,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/internal/sessions/validate", wrapper.ValidateSession)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/internal/users/lookup", wrapper.LookupUsers)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/internal/users/{userId}/avatar", wrapper.GetUserAvatarInternal)
 
 	return m
 }
@@ -492,6 +581,117 @@ func (response LookupUsers503JSONResponse) VisitLookupUsersResponse(w http.Respo
 	return err
 }
 
+type GetUserAvatarInternalRequestObject struct {
+	UserId string `json:"userId"`
+	Params GetUserAvatarInternalParams
+}
+
+type GetUserAvatarInternalResponseObject interface {
+	VisitGetUserAvatarInternalResponse(w http.ResponseWriter) error
+}
+
+type GetUserAvatarInternal200ResponseHeaders struct {
+	CacheControl        *string
+	ETag                *string
+	XContentTypeOptions *string
+}
+
+type GetUserAvatarInternal200ImagepngResponse struct {
+	Body          io.Reader
+	Headers       GetUserAvatarInternal200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetUserAvatarInternal200ImagepngResponse) VisitGetUserAvatarInternalResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "image/png")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		w.Header().Set("X-Content-Type-Options", fmt.Sprint(*response.Headers.XContentTypeOptions))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetUserAvatarInternal304ResponseHeaders struct {
+	CacheControl        *string
+	ETag                *string
+	XContentTypeOptions *string
+}
+
+type GetUserAvatarInternal304Response struct {
+	Headers GetUserAvatarInternal304ResponseHeaders
+}
+
+func (response GetUserAvatarInternal304Response) VisitGetUserAvatarInternalResponse(w http.ResponseWriter) error {
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		w.Header().Set("X-Content-Type-Options", fmt.Sprint(*response.Headers.XContentTypeOptions))
+	}
+	w.WriteHeader(304)
+	return nil
+}
+
+type GetUserAvatarInternal404JSONResponse ErrorResponse
+
+func (response GetUserAvatarInternal404JSONResponse) VisitGetUserAvatarInternalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUserAvatarInternal500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetUserAvatarInternal500JSONResponse) VisitGetUserAvatarInternalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUserAvatarInternal503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response GetUserAvatarInternal503JSONResponse) VisitGetUserAvatarInternalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// ValidateSession Validate session (INTERNAL, called by gateway)
@@ -500,6 +700,9 @@ type StrictServerInterface interface {
 	// LookupUsers Look up display names for users (INTERNAL, called by calendar)
 	// (POST /internal/users/lookup)
 	LookupUsers(ctx context.Context, request LookupUsersRequestObject) (LookupUsersResponseObject, error)
+	// GetUserAvatarInternal Get a user's picture (INTERNAL, called by calendar)
+	// (GET /internal/users/{userId}/avatar)
+	GetUserAvatarInternal(ctx context.Context, request GetUserAvatarInternalRequestObject) (GetUserAvatarInternalResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -600,6 +803,33 @@ func (sh *strictHandler) LookupUsers(w http.ResponseWriter, r *http.Request, par
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(LookupUsersResponseObject); ok {
 		if err := validResponse.VisitLookupUsersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetUserAvatarInternal operation middleware
+func (sh *strictHandler) GetUserAvatarInternal(w http.ResponseWriter, r *http.Request, userId string, params GetUserAvatarInternalParams) {
+	var request GetUserAvatarInternalRequestObject
+
+	request.UserId = userId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetUserAvatarInternal(ctx, request.(GetUserAvatarInternalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetUserAvatarInternal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetUserAvatarInternalResponseObject); ok {
+		if err := validResponse.VisitGetUserAvatarInternalResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
