@@ -1,12 +1,12 @@
-import type { ChangeResult } from "../../api";
+import type { ChangeResult, Group } from "../../api";
 import { useMessages } from "../../i18n";
-import { ConfirmDialog } from "../../ui";
+import { Avatar, ConfirmDialog } from "../../ui";
 
 export function MakeGroupAdminDialog({
-  memberName,
+  member,
   ...rest
 }: {
-  memberName: string;
+  member: Group["members"][number];
   busy: boolean;
   onConfirm: () => ChangeResult;
   onClose: (made: boolean) => void;
@@ -14,7 +14,8 @@ export function MakeGroupAdminDialog({
   const m = useMessages();
   return (
     <ConfirmDialog
-      heading={m.makeAdminHeading(memberName)}
+      lead={<Avatar person={member} />}
+      heading={m.makeAdminHeading(member.displayName)}
       body={m.makeAdminConfirm}
       submitLabel={m.makeAdminSubmit}
       submitIcon="makeAdmin"

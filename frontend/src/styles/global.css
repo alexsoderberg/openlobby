@@ -2431,6 +2431,35 @@ main:focus {
   font-family: var(--font-heading);
   font-size: var(--font-size-small);
   font-weight: 800;
+  overflow: hidden;
+}
+
+/* A person's picture fills the same square as the initials, so the swap moves nothing (ADR 0018). */
+.initials-icon > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* A person's Avatar before a line of text about them ("Created by …"), compact so the line keeps its height. */
+.person-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.person-line > .initials-icon {
+  width: var(--size-avatar-compact);
+  height: var(--size-avatar-compact);
+}
+
+/* The person a Confirm dialog is about, above its heading (Make group admin, ADR 0018 Amendment 2026-12-01). */
+[data-slot="alert-dialog-content"] > .initials-icon {
+  width: var(--size-avatar-large);
+  height: var(--size-avatar-large);
+  margin-bottom: var(--space-3);
+  font-size: var(--font-size-heading);
 }
 
 /* GameLogo (ADR 0023 point 2): colour and box are utilities in ui/GameLogo.tsx; the monogram's type is here. */
@@ -3591,6 +3620,13 @@ main:focus {
 .player-row--me > .initials-icon {
   background: var(--color-signal);
   color: var(--color-on-signal);
+}
+
+/* A picture would cover the fill, so my own picture gets a signal ring on its edge instead, inside the square so
+   the row keeps its alignment. */
+.player-row--me > .initials-icon[data-shows="picture"] {
+  outline: var(--width-edge) solid var(--color-signal);
+  outline-offset: calc(-1 * var(--width-edge));
 }
 
 /* The facts of the lobby: a term over its value, one per ruled line. */

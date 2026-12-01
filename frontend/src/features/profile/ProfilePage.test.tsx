@@ -32,6 +32,33 @@ describe("ProfilePage", () => {
     expect(screen.queryByRole("link", { name: en.gameListLink })).toBeNull();
   });
 
+  it.each([
+    [true, "picture"],
+    [false, "initials"],
+  ])(
+    "shows my Avatar in the Account section from /api/auth/me (hasAvatar %s: %s)",
+    (hasAvatar, shows) => {
+      renderWithApi(
+        <ProfilePage
+          user={{ ...testUser, hasAvatar }}
+          onLogout={vi.fn()}
+          onUnauthenticated={vi.fn()}
+        />,
+      );
+
+      const account = screen
+        .getByRole("heading", { name: en.profileAccountHeading })
+        .closest("section")!;
+      const avatar = account.querySelector(".initials-icon")!;
+      expect(avatar.getAttribute("data-shows")).toBe(shows);
+      expect(avatar.getAttribute("aria-hidden")).toBe("true");
+      expect(avatar.querySelector("img")?.getAttribute("src")).toBe(
+        hasAvatar ? `/api/users/${testUser.userId}/avatar` : undefined,
+      );
+      expect(screen.getAllByText(testUser.displayName)).toHaveLength(1);
+    },
+  );
+
   it("gives a system admin the System admin section with a Game list row, and keeps Log out last", () => {
     const { container } = renderWithApi(
       <ProfilePage

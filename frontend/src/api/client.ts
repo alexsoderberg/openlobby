@@ -4,6 +4,7 @@ import type { components as calendarComponents } from "./gen/calendar";
 export type AuthUser = authComponents["schemas"]["AuthUser"];
 export type GroupSummary = calendarComponents["schemas"]["GroupSummary"];
 export type Group = calendarComponents["schemas"]["Group"];
+export type UserRef = calendarComponents["schemas"]["UserRef"];
 /** One group of the Group list with its member count, first members and Next lobby (ADR 0025). */
 export type GroupOverview = calendarComponents["schemas"]["GroupOverview"];
 export type NextLobby = calendarComponents["schemas"]["NextLobby"];
@@ -203,7 +204,12 @@ export function gameImageUrl(
   kind: GameImageKind,
   version: string,
 ): string {
-  return `/api/games/${gameId}/images/${kind}?${new URLSearchParams({ v: version })}`;
+  return `/api/games/${encodeURIComponent(gameId)}/images/${kind}?${new URLSearchParams({ v: version })}`;
+}
+
+/** The one place that builds a person's picture URL. No version in it: the server checks the viewer each time, and the ETag keeps it cheap (ADR 0018 Amendment 2026-12-01 point 7). */
+export function avatarUrl(userId: string): string {
+  return `/api/users/${encodeURIComponent(userId)}/avatar`;
 }
 
 /** The one place that builds an item icon's URL. Our own origin serves it; the browser never calls Blizzard (ADR 0029). */

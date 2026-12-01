@@ -72,7 +72,7 @@ export function TopBar({
         aria-label={m.shell.openProfile(user.displayName)}
       >
         <span className="top-bar__name">{user.displayName}</span>
-        <Avatar name={user.displayName} />
+        <Avatar person={user} />
       </a>
     </header>
   );

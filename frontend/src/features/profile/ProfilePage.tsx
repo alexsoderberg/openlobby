@@ -30,7 +30,7 @@ export function ProfilePage({
         <Panel>
           <h2>{m.profileAccountHeading}</h2>
           <div className="profile">
-            <Avatar name={user.displayName} />
+            <Avatar person={user} />
             <div>
               <p className="eyebrow">{m.profileNameLabel}</p>
               <p className="profile__name">{user.displayName}</p>

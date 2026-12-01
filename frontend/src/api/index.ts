@@ -27,6 +27,7 @@ export type {
   PreferredGameRoleChoices,
   RoleIcon,
   Seat,
+  UserRef,
 } from "./client";
 export {
   ACTIVITY_NAME_MAX_LENGTH,
@@ -42,6 +43,7 @@ export {
   ITEM_SEARCH_MAX_LENGTH,
   MODE_NAME_MAX_LENGTH,
   RESERVED_GAME_NAME,
+  avatarUrl,
   errorCodeOf,
   gameImageUrl,
   isUnauthenticated,

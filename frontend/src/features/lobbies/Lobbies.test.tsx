@@ -33,7 +33,7 @@ const local = (day: number, hour: number, minute = 0) =>
 
 const members: Group["members"] = [
   { userId: testUser.userId, displayName: "Maja Lind", role: "admin" },
-  { userId: "u2", displayName: "Kim Berg", role: "member" },
+  { userId: "u2", displayName: "Kim Berg", role: "member", hasAvatar: true },
 ];
 
 function lobby(
@@ -230,14 +230,33 @@ describe("lobby list", () => {
     ).toBeTruthy();
   });
 
-  it("names a creator who has left the group as an unknown member", async () => {
+  it("names a creator who has left the group as an unknown member, with no Avatar", async () => {
     renderLobbies(
       withLobbies(lobby({ id: "l3", gameName: "Go", createdByUserId: "gone" })),
     );
 
-    expect(
-      await screen.findByText(en.lobbyCreatedBy(en.lobbyUnknownCreator)),
-    ).toBeTruthy();
+    const line = await screen.findByText(
+      en.lobbyCreatedBy(en.lobbyUnknownCreator),
+    );
+    expect(line.querySelector(".initials-icon")).toBeNull();
+  });
+
+  it("shows the creator's picture before Created by, or their initials (REQ-0016)", async () => {
+    renderLobbies(withLobbies(catan, chess));
+
+    const [byMaja, byKim] = (await screen.findAllByRole("listitem")).map(
+      (row) =>
+        Array.from(row.querySelectorAll("span")).find((span) =>
+          span.textContent?.includes(en.lobbyCreatedBy("")),
+        )!,
+    );
+    const majaAvatar = byMaja.firstElementChild!;
+    expect(majaAvatar.textContent).toBe("ML");
+    expect(majaAvatar.getAttribute("aria-hidden")).toBe("true");
+    const kimPicture = byKim.firstElementChild!.querySelector("img");
+    expect(kimPicture?.getAttribute("src")).toBe("/api/users/u2/avatar");
+    expect(kimPicture?.getAttribute("alt")).toBe("");
+    expect(byKim.textContent).toBe(en.lobbyCreatedBy("Kim Berg"));
   });
 
   it("shows the empty text when there are no lobbies", async () => {

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { ChangeResult } from "../api";
 import { toUserMessage } from "../i18n";
 import { Alert } from "./Alert";
@@ -21,6 +21,7 @@ import { Icon, type IconName } from "./Icon";
  * action (ADR 0021).
  */
 export function ConfirmDialog({
+  lead,
   heading,
   body,
   submitLabel,
@@ -32,6 +33,8 @@ export function ConfirmDialog({
   onClose,
   toMessage = toUserMessage,
 }: {
+  /** Decorative content above the heading, never part of it (e.g. the person's Avatar, ADR 0018). */
+  lead?: ReactNode;
   heading: string;
   body: string;
   submitLabel: string;
@@ -89,6 +92,7 @@ export function ConfirmDialog({
           onClose(confirmed.current);
         }}
       >
+        {lead}
         <AlertDialogTitle>{heading}</AlertDialogTitle>
         <AlertDialogDescription>{body}</AlertDialogDescription>
         {errorCode !== undefined && <Alert>{toMessage(errorCode)}</Alert>}

@@ -39,6 +39,34 @@ describe("Group list page", () => {
     expect(client.listUpcomingLobbies).not.toHaveBeenCalled();
   });
 
+  it("shows a member's picture on the card when they have one, and initials otherwise (REQ-0016)", async () => {
+    renderPage(
+      fakeApiClient({
+        listGroupOverviews: vi.fn(() =>
+          Promise.resolve([
+            {
+              ...overview,
+              memberCount: 2,
+              members: [
+                { userId: "u1", displayName: "Maja Lind", hasAvatar: true },
+                { userId: "u2", displayName: "Kim Berg", hasAvatar: false },
+              ],
+            },
+          ]),
+        ),
+      }),
+    );
+
+    const card = await screen.findByRole("link", { name: /^Friday crew/ });
+    const [maja, kim] = Array.from(card.querySelectorAll(".initials-icon"));
+    expect(maja.querySelector("img")?.getAttribute("src")).toBe(
+      "/api/users/u1/avatar",
+    );
+    expect(kim.querySelector("img")).toBeNull();
+    expect(kim.textContent).toBe("KB");
+    expect(maja.closest("[aria-hidden='true']")).not.toBeNull();
+  });
+
   it("shows the cards after a retry that succeeds", async () => {
     const listGroupOverviews = vi
       .fn<ApiClient["listGroupOverviews"]>()
