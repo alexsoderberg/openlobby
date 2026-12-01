@@ -19,14 +19,16 @@ const providerAccessDenied = "access_denied"
 
 // Ports are the dependencies of Auth. They are wired in cmd/auth/main.go.
 type Ports struct {
-	Identity IdentityProvider
-	Users    UserRepository
-	Sessions SessionRepository
-	Attempts LoginAttemptRepository
-	Tx       Transactor
-	Clock    Clock
-	Tokens   TokenGenerator
-	Admins   domain.SystemAdmins
+	Identity     IdentityProvider
+	AvatarSource AvatarSource
+	Users        UserRepository
+	Avatars      AvatarRepository
+	Sessions     SessionRepository
+	Attempts     LoginAttemptRepository
+	Tx           Transactor
+	Clock        Clock
+	Tokens       TokenGenerator
+	Admins       domain.SystemAdmins
 }
 
 // Auth holds the use cases of the auth service: login, sessions, the current user and the user lookup.
@@ -110,7 +112,8 @@ func (a *Auth) CompleteLogin(ctx context.Context, callback LoginCallback) (Login
 	if err != nil {
 		return a.loginFailed(ctx, "new session token", err)
 	}
-	user, err := a.storeLogin(ctx, identity, token, now)
+	avatar := a.fetchAvatar(ctx, identity)
+	user, err := a.storeLogin(ctx, identity, avatar, token, now)
 	if err != nil {
 		return a.loginFailed(ctx, "store login", err)
 	}
@@ -132,12 +135,45 @@ func callbackProblem(callback LoginCallback) string {
 	return ""
 }
 
-// storeLogin creates or updates the user and creates the session in one transaction (ADR 0005, step 6).
-func (a *Auth) storeLogin(ctx context.Context, identity ExternalIdentity, token string, now time.Time) (domain.User, error) {
+// Pictures that the database would refuse are refused here, so they cannot fail the login transaction (ADR 0018).
+var (
+	errNotPNG         = errors.New("avatar is not a PNG")
+	errAvatarTooLarge = errors.New("avatar is too large")
+)
+
+// avatarUpdate is what a login does with the stored picture: keep it, or replace it with image (nil deletes it).
+type avatarUpdate struct {
+	keep  bool
+	image []byte
+}
+
+// fetchAvatar takes the picture before the login transaction, so a slow provider holds no transaction. A failure
+// keeps the stored picture and never fails the login (ADR 0018, point 2, REQ-0016).
+func (a *Auth) fetchAvatar(ctx context.Context, identity ExternalIdentity) avatarUpdate {
+	if identity.AvatarRef == "" {
+		return avatarUpdate{}
+	}
+	image, err := a.ports.AvatarSource.Fetch(ctx, identity)
+	if err == nil {
+		err = checkPicture(image)
+	}
+	if err != nil {
+		a.logger.WarnContext(ctx, "avatar not updated", "error", err.Error())
+		return avatarUpdate{keep: true}
+	}
+	return avatarUpdate{image: image}
+}
+
+// storeLogin creates or updates the user, writes the picture and creates the session in one transaction
+// (ADR 0005, step 6; ADR 0018). The picture is written after Upsert, because its row needs the user.
+func (a *Auth) storeLogin(ctx context.Context, identity ExternalIdentity, avatar avatarUpdate, token string, now time.Time) (domain.User, error) {
 	var user domain.User
 	err := a.ports.Tx.InTx(ctx, func(ctx context.Context) error {
 		var err error
 		if user, err = a.ports.Users.Upsert(ctx, identity); err != nil {
+			return err
+		}
+		if err := a.writeAvatar(ctx, user.ID, avatar); err != nil {
 			return err
 		}
 		if err := a.ports.Sessions.DeleteExpired(ctx, now); err != nil {
@@ -146,6 +182,27 @@ func (a *Auth) storeLogin(ctx context.Context, identity ExternalIdentity, token 
 		return a.ports.Sessions.Insert(ctx, hashSecret(token), user.ID, domain.SessionExpiry(now))
 	})
 	return user, err
+}
+
+func checkPicture(image []byte) error {
+	switch {
+	case !domain.IsPNG(image):
+		return errNotPNG
+	case len(image) > domain.MaxAvatarBytes:
+		return errAvatarTooLarge
+	}
+	return nil
+}
+
+func (a *Auth) writeAvatar(ctx context.Context, userID string, avatar avatarUpdate) error {
+	switch {
+	case avatar.keep:
+		return nil
+	case avatar.image == nil:
+		return a.ports.Avatars.Delete(ctx, userID)
+	default:
+		return a.ports.Avatars.Save(ctx, userID, avatar.image)
+	}
 }
 
 func (a *Auth) loginFailed(ctx context.Context, reason string, cause error) (LoginResult, error) {
@@ -174,6 +231,8 @@ type Account struct {
 	UserID        string
 	DisplayName   string
 	IsSystemAdmin bool
+	// HasAvatar is set by CurrentUser only. ValidateSession, which runs on every call, skips the query (ADR 0018).
+	HasAvatar bool
 }
 
 // ValidateSession returns the account of a valid session. An empty, unknown or expired token gives ErrUnauthenticated.
@@ -191,11 +250,23 @@ func (a *Auth) ValidateSession(ctx context.Context, sessionToken string) (Accoun
 	if !session.ActiveAt(a.ports.Clock.Now()) {
 		return Account{}, ErrUnauthenticated
 	}
-	return a.CurrentUser(ctx, session.UserID)
+	return a.account(ctx, session.UserID)
 }
 
-// CurrentUser returns the account of a user. A user that does not exist gives ErrUnauthenticated.
+// CurrentUser returns the account of a user with its picture flag. A user that does not exist gives
+// ErrUnauthenticated.
 func (a *Auth) CurrentUser(ctx context.Context, userID string) (Account, error) {
+	account, err := a.account(ctx, userID)
+	if err != nil {
+		return Account{}, err
+	}
+	if account.HasAvatar, err = a.ports.Avatars.Exists(ctx, userID); err != nil {
+		return Account{}, fmt.Errorf("find avatar: %w", err)
+	}
+	return account, nil
+}
+
+func (a *Auth) account(ctx context.Context, userID string) (Account, error) {
 	user, err := a.ports.Users.FindByID(ctx, userID)
 	if errors.Is(err, domain.ErrNotFound) {
 		return Account{}, ErrUnauthenticated
@@ -206,8 +277,8 @@ func (a *Auth) CurrentUser(ctx context.Context, userID string) (Account, error) 
 	return Account{UserID: user.ID, DisplayName: user.DisplayName, IsSystemAdmin: a.ports.Admins.Includes(user)}, nil
 }
 
-// LookupUsers returns the users among userIDs. Unknown IDs are left out (ADR 0003).
-func (a *Auth) LookupUsers(ctx context.Context, userIDs []string) ([]domain.User, error) {
+// LookupUsers returns the users among userIDs with their picture flag. Unknown IDs are left out (ADR 0003).
+func (a *Auth) LookupUsers(ctx context.Context, userIDs []string) ([]UserProfile, error) {
 	if len(userIDs) == 0 {
 		return nil, nil
 	}
@@ -216,4 +287,14 @@ func (a *Auth) LookupUsers(ctx context.Context, userIDs []string) ([]domain.User
 		return nil, fmt.Errorf("find users: %w", err)
 	}
 	return users, nil
+}
+
+// Avatar returns the stored picture of a user, or domain.ErrNotFound. There is no access check here: calendar decides
+// who may see a picture, and only calendar can call this (ADR 0018, point 3).
+func (a *Auth) Avatar(ctx context.Context, userID string) ([]byte, error) {
+	image, err := a.ports.Avatars.Find(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("find avatar: %w", err)
+	}
+	return image, nil
 }

@@ -120,15 +120,18 @@ func serve(logger *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
 
+	provider := discord.New(cfg.discord)
 	auth := application.NewAuth(application.Ports{
-		Identity: discord.New(cfg.discord),
-		Users:    store.Users(),
-		Sessions: store.Sessions(),
-		Attempts: store.Attempts(),
-		Tx:       store,
-		Clock:    systemclock.Clock{},
-		Tokens:   cryptotoken.Generator{},
-		Admins:   cfg.admins,
+		Identity:     provider,
+		AvatarSource: provider,
+		Users:        store.Users(),
+		Avatars:      store.Avatars(),
+		Sessions:     store.Sessions(),
+		Attempts:     store.Attempts(),
+		Tx:           store,
+		Clock:        systemclock.Clock{},
+		Tokens:       cryptotoken.Generator{},
+		Admins:       cfg.admins,
 	}, logger)
 	handler := transport.NewRouter(auth, store.Ping, logger)
 	return listen(ctx, logger, cfg.httpAddr, handler)

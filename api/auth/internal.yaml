@@ -19,7 +19,7 @@ tags:
   - name: Sessions (internal)
     description: Called by gateway. Not public (ADR 0003).
   - name: Users (internal)
-    description: Called by calendar. Not public (ADR 0003).
+    description: Called by calendar. Not public (ADR 0003, ADR 0018).
 paths:
   /internal/sessions/validate:
     post:
@@ -99,6 +99,66 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /internal/users/{userId}/avatar:
+    get:
+      operationId: getUserAvatarInternal
+      tags: [Users (internal)]
+      summary: Get a user's picture (INTERNAL, called by calendar)
+      description: |
+        Returns the picture that `auth` took at the user's latest login, as PNG (ADR 0018).
+        There is no session and no membership check here: `calendar` decides who may see a picture. The gateway answers every `/internal/*` path from clients with 404 (ADR 0002).
+        An `If-None-Match` equal to the current `ETag` gives 304 without a body. Only one exact tag is compared; `calendar` passes on nothing else.
+        A `userId` in invalid form, an unknown user and a user without a picture all give 404 `avatar_not_found`.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - name: userId
+          in: path
+          required: true
+          description: The user's ID (uuid). An invalid form gives `avatar_not_found`.
+          schema:
+            type: string
+        - name: If-None-Match
+          in: header
+          required: false
+          description: The `ETag` of a picture the caller already has.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The picture.
+          headers:
+            ETag:
+              $ref: '#/components/headers/AvatarETag'
+            Cache-Control:
+              $ref: '#/components/headers/AvatarCacheControl'
+            X-Content-Type-Options:
+              $ref: '#/components/headers/NoSniff'
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '304':
+          description: The picture has not changed. No body.
+          headers:
+            ETag:
+              $ref: '#/components/headers/AvatarETag'
+            Cache-Control:
+              $ref: '#/components/headers/AvatarCacheControl'
+            X-Content-Type-Options:
+              $ref: '#/components/headers/NoSniff'
+        '404':
+          description: "`avatar_not_found`: no picture, an unknown user, or a `userId` in invalid form."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
   parameters:
     RequestIdHeader:
@@ -110,6 +170,20 @@ components:
         type: string
         maxLength: 64
         pattern: '^[A-Za-z0-9-]+$'
+
+  headers:
+    AvatarETag:
+      description: The hex SHA-256 of the picture's bytes, quoted (`"` + 64 hex characters + `"`).
+      schema:
+        type: string
+    AvatarCacheControl:
+      description: "`private, no-cache`: the browser revalidates on every view (ADR 0018)."
+      schema:
+        type: string
+    NoSniff:
+      description: "`nosniff`."
+      schema:
+        type: string
 
   responses:
     ServiceUnavailable:
@@ -143,6 +217,7 @@ components:
           enum:
             - unauthenticated
             - invalid_request
+            - avatar_not_found
             - service_unavailable
             - internal_error
         requestId:
@@ -192,7 +267,7 @@ components:
 
     UserName:
       type: object
-      required: [userId, displayName]
+      required: [userId, displayName, hasAvatar]
       properties:
         userId:
           type: string
@@ -200,3 +275,6 @@ components:
         displayName:
           type: string
           description: Display name read at the latest login.
+        hasAvatar:
+          type: boolean
+          description: True if `auth` holds a picture of the user (ADR 0018). Read in the same query as the name.

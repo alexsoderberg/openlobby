@@ -49,6 +49,9 @@ type AuthUser struct {
 	// DisplayName Discord display name (`global_name`, otherwise `username`). Updated at the next login.
 	DisplayName string `json:"displayName"`
 
+	// HasAvatar True if `auth` holds a picture of the user, taken at the latest login (ADR 0018). The frontend builds the picture's URL from `userId`.
+	HasAvatar bool `json:"hasAvatar"`
+
 	// IsSystemAdmin True if the user is in the configuration `SYSTEM_ADMINS` (ADR 0011).
 	IsSystemAdmin bool               `json:"isSystemAdmin"`
 	UserId        openapi_types.UUID `json:"userId"`

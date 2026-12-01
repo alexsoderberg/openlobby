@@ -149,6 +149,10 @@ Notes:
 | `time_not_found` | `lobby_not_found` |
 | `own_upcoming_times_exist` | `own_upcoming_lobbies_exist` |
 
+**New error codes** (not renames):
+
+- `avatar_not_found` (ADR 0018): no picture, an unknown user, a user who shares no group with the viewer, or an invalid `userId` form. Returned by `GET /api/users/{userId}/avatar` (calendar, public) and `GET /internal/users/{userId}/avatar` (auth, internal).
+
 **Status words:**
 - ADR: `Proposed` / `Accepted` (keep the date).
 - Architect and product handover: `DONE` / `BLOCKED` / `PARTIAL` / `ESCALATE`.

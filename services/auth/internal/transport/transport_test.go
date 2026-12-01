@@ -436,7 +436,7 @@ func TestLookupUsersResponses(t *testing.T) {
 				t.Fatalf("status %d, want %d; body %q", response.Code, tc.status, response.Body.String())
 			}
 			var body struct {
-				Users []map[string]string `json:"users"`
+				Users []map[string]any `json:"users"`
 			}
 			decode(t, response, &body)
 			if body.Users == nil {

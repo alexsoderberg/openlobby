@@ -2,6 +2,7 @@
 package domain
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"strings"
@@ -108,4 +109,17 @@ func contains(values []string, value string) bool {
 		}
 	}
 	return false
+}
+
+// MaxAvatarBytes is the largest picture that is stored. It mirrors the CHECK of migrations/0002_user_avatars.sql
+// (ADR 0018).
+const MaxAvatarBytes = 64 << 10
+
+// pngSignature is the first 8 bytes of every PNG file.
+var pngSignature = []byte{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a}
+
+// IsPNG reports whether the bytes start with the PNG signature. Pictures from a provider are checked with it before
+// they are stored (ADR 0018).
+func IsPNG(image []byte) bool {
+	return bytes.HasPrefix(image, pngSignature)
 }

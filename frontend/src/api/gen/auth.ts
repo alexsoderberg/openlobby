@@ -122,6 +122,8 @@ export interface components {
             displayName: string;
             /** @description True if the user is in the configuration `SYSTEM_ADMINS` (ADR 0011). */
             isSystemAdmin: boolean;
+            /** @description True if `auth` holds a picture of the user, taken at the latest login (ADR 0018). The frontend builds the picture's URL from `userId`. */
+            hasAvatar: boolean;
         };
     };
     responses: {
