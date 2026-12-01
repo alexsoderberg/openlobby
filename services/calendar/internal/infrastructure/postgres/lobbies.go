@@ -45,9 +45,12 @@ const (
 		(SELECT count(*) FROM lobby_players p WHERE p.lobby_id = l.id),
 		EXISTS (SELECT 1 FROM lobby_players p WHERE p.lobby_id = l.id AND p.user_id = $3)
 		FROM lobbies l LEFT JOIN games g ON g.id = l.game_id` + joinImagesSQL + ` WHERE l.group_id = $1 AND l.ends_at > $2`
-	listUpcomingSQL  = selectLobbiesSQL + ` ORDER BY l.starts_at, l.id`
-	selectLobbySQL   = selectLobbiesSQL + ` AND l.id = $4`
-	selectPlayersSQL = `SELECT user_id, game_role_id FROM lobby_players WHERE lobby_id = $1 ORDER BY joined_at, user_id`
+	listUpcomingSQL = selectLobbiesSQL + ` ORDER BY l.starts_at, l.id`
+	selectLobbySQL  = selectLobbiesSQL + ` AND l.id = $4`
+	// The membership check reads group_members by its primary key; a former member's picture is not shown (ADR 0018 point 4).
+	selectPlayersSQL = `SELECT p.user_id, p.game_role_id,
+		EXISTS (SELECT 1 FROM lobbies l JOIN group_members m ON m.group_id = l.group_id WHERE l.id = p.lobby_id AND m.user_id = p.user_id)
+		FROM lobby_players p WHERE p.lobby_id = $1 ORDER BY p.joined_at, p.user_id`
 
 	// The role slots with the players in each role: one query for all lobbies of a read, never one per lobby (ADR 0017
 	// Consequences). The count reads lobby_players by the prefix lobby_id of its primary key.
@@ -185,7 +188,7 @@ func loadPlayers(ctx context.Context, q queryer, lobbyID string) ([]domain.Playe
 	var players []domain.Player
 	err := eachRow(ctx, q, func(rows *sql.Rows) error {
 		var player domain.Player
-		err := rows.Scan(&player.UserID, &player.GameRoleID)
+		err := rows.Scan(&player.UserID, &player.GameRoleID, &player.IsMember)
 		players = append(players, player)
 		return err
 	}, selectPlayersSQL, lobbyID)

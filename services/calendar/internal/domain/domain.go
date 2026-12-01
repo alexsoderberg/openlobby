@@ -97,7 +97,7 @@ type Group struct {
 const MaxOverviewMembers = 5
 
 // GroupOverview is one group of the Group list (ADR 0025). Members are the MaxOverviewMembers who joined first; only
-// their UserID and DisplayName are set. NextLobby is the group's lobby that starts first among those that have not ended,
+// their UserID, DisplayName and HasAvatar are set. NextLobby is the group's lobby that starts first among those that have not ended,
 // or nil; only its names, genre, times, player count and max players are set.
 type GroupOverview struct {
 	Group       Group
@@ -138,10 +138,12 @@ type Actor struct {
 	IsSystemAdmin bool
 }
 
-// Member is a user's membership in a group. DisplayName is not stored; the application fills it from auth.
+// Member is a user's membership in a group. DisplayName and HasAvatar are not stored; the application fills them from
+// auth (ADR 0018).
 type Member struct {
 	UserID      string
 	DisplayName string
+	HasAvatar   bool
 	Role        Role
 	// PreferredGameRoles are the member's effective preferred game roles, read with the members (ADR 0022 point 6).
 	PreferredGameRoles []PreferredGameRole

@@ -16,11 +16,11 @@ import (
 
 // NewRouter wires the contract operations, the health endpoints and the correlation ID.
 // ready checks the service's own database (ADR 0008).
-func NewRouter(groups *application.Groups, invites *application.InviteLinks, games *application.Games, gameImages *application.GameImages, lobbies *application.Lobbies, memberships *application.Memberships, preferredGameRoles *application.PreferredGameRoles, items *application.Items, goals *application.Goals, ready func(context.Context) error, logger *slog.Logger) http.Handler {
+func NewRouter(groups *application.Groups, invites *application.InviteLinks, games *application.Games, gameImages *application.GameImages, lobbies *application.Lobbies, memberships *application.Memberships, preferredGameRoles *application.PreferredGameRoles, items *application.Items, goals *application.Goals, avatars *application.Avatars, ready func(context.Context) error, logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 	health.Register(mux, ready)
 
-	strict := publicapi.NewStrictHandlerWithOptions(publicHandler{groups: groups, invites: invites, games: games, gameImages: gameImages, lobbies: lobbies, memberships: memberships, preferredGameRoles: preferredGameRoles, items: items, goals: goals}, nil,
+	strict := publicapi.NewStrictHandlerWithOptions(publicHandler{groups: groups, invites: invites, games: games, gameImages: gameImages, lobbies: lobbies, memberships: memberships, preferredGameRoles: preferredGameRoles, items: items, goals: goals, avatars: avatars}, nil,
 		publicapi.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  httpapi.InvalidRequestHandler,
 			ResponseErrorHandlerFunc: errorHandler(logger),
@@ -48,13 +48,21 @@ var pathIDCodes = []struct {
 	{param: "gameId", code: publicapi.ErrorBodyCodeGameNotFound},
 }
 
+// getUserAvatarPattern is the one route whose malformed userId is avatar_not_found, the same answer as for no picture
+// (ADR 0018 point 3).
+const getUserAvatarPattern = http.MethodGet + " /api/users/{userId}/avatar"
+
 // rejectMalformedPathID answers 404 with the not-found code of the resource when a path ID is not a canonical uuid.
 // The shape of the path comes before the body and the permission (ADR 0001 step 1).
 func rejectMalformedPathID(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		for _, pathID := range pathIDCodes {
 			if value := r.PathValue(pathID.param); value != "" && !httpapi.IsUUID(value) {
-				httpapi.WriteError(r.Context(), w, http.StatusNotFound, string(pathID.code))
+				code := pathID.code
+				if r.Pattern == getUserAvatarPattern {
+					code = publicapi.ErrorBodyCodeAvatarNotFound
+				}
+				httpapi.WriteError(r.Context(), w, http.StatusNotFound, string(code))
 				return
 			}
 		}

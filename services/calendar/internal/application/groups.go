@@ -46,7 +46,7 @@ func (g *Groups) ListOverviews(ctx context.Context, userID string) ([]domain.Gro
 	for i, overview := range overviews {
 		memberLists[i] = overview.Members
 	}
-	if err := g.withDisplayNames(ctx, memberLists...); err != nil {
+	if err := g.withProfiles(ctx, memberLists...); err != nil {
 		return nil, fmt.Errorf("list group overviews: %w", err)
 	}
 	return overviews, nil
@@ -79,15 +79,16 @@ func (g *Groups) Get(ctx context.Context, userID, groupID string) (domain.Group,
 	if err != nil {
 		return domain.Group{}, nil, fmt.Errorf("get group members: %w", err)
 	}
-	if err := g.withDisplayNames(ctx, members); err != nil {
+	if err := g.withProfiles(ctx, members); err != nil {
 		return domain.Group{}, nil, err
 	}
 	return group, members, nil
 }
 
-// withDisplayNames fills in DisplayName in place with one directory call, each user asked once. The directory adapter
-// fails when a name is missing, so every member gets one.
-func (g *Groups) withDisplayNames(ctx context.Context, memberLists ...[]domain.Member) error {
+// withProfiles fills in DisplayName and HasAvatar in place with one directory call, each user asked once. The members
+// are current members, so HasAvatar is auth's flag (ADR 0018 point 4). The directory adapter fails when a name is
+// missing, so every member gets one.
+func (g *Groups) withProfiles(ctx context.Context, memberLists ...[]domain.Member) error {
 	var ids []string
 	for _, members := range memberLists {
 		for _, member := range members {
@@ -95,13 +96,14 @@ func (g *Groups) withDisplayNames(ctx context.Context, memberLists ...[]domain.M
 		}
 	}
 	slices.Sort(ids)
-	names, err := g.names.DisplayNames(ctx, slices.Compact(ids))
+	profiles, err := g.names.Profiles(ctx, slices.Compact(ids))
 	if err != nil {
-		return fmt.Errorf("look up display names: %w", err)
+		return fmt.Errorf("look up profiles: %w", err)
 	}
 	for _, members := range memberLists {
 		for i := range members {
-			members[i].DisplayName = names[members[i].UserID]
+			profile := profiles[members[i].UserID]
+			members[i].DisplayName, members[i].HasAvatar = profile.DisplayName, profile.HasAvatar
 		}
 	}
 	return nil

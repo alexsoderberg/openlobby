@@ -216,7 +216,7 @@ func serve(logger *slog.Logger) error {
 	lobbies := application.NewLobbies(store.Lobbies(), store.Lobbies(), store.Games(), directory, items, clock)
 	gameImages := application.NewGameImages(store.GameImages(), logger)
 	goals := application.NewGoals(store.Goals(), items)
-	handler := transport.NewRouter(groups, invites, games, gameImages, lobbies, application.NewMemberships(store.Memberships(), clock), application.NewPreferredGameRoles(store.PreferredGameRoles(), store.Games()), items, goals, store.Ping, logger)
+	handler := transport.NewRouter(groups, invites, games, gameImages, lobbies, application.NewMemberships(store.Memberships(), clock), application.NewPreferredGameRoles(store.PreferredGameRoles(), store.Games()), items, goals, application.NewAvatars(repo, directory), store.Ping, logger)
 	return listen(ctx, logger, cfg.httpAddr, handler)
 }
 

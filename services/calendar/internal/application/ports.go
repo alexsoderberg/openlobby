@@ -127,9 +127,26 @@ type GameImageRepository interface {
 	Find(ctx context.Context, gameID, kind, version string) (domain.GameImage, bool, error)
 }
 
-// UserDirectory gives the display names of users. The names are read from auth and never stored (ADR 0003, 0004).
+// UserProfile is what auth tells about a user: the display name and whether auth holds a picture (ADR 0018).
+type UserProfile struct {
+	DisplayName string
+	HasAvatar   bool
+}
+
+// UserDirectory gives the profiles of users. They are read from auth and never stored (ADR 0003, 0004, 0018).
 type UserDirectory interface {
-	DisplayNames(ctx context.Context, userIDs []string) (map[string]string, error)
+	Profiles(ctx context.Context, userIDs []string) (map[string]UserProfile, error)
+}
+
+// GroupSharing tells whether two users are members of one group now (ADR 0018 point 3).
+type GroupSharing interface {
+	SharesGroup(ctx context.Context, userID, otherUserID string) (bool, error)
+}
+
+// PictureSource reads a user's picture from auth (ADR 0018 point 3). An empty ifNoneMatch asks for the full picture.
+// Errors: domain.ErrAvatarNotFound, domain.ErrUnavailable.
+type PictureSource interface {
+	Fetch(ctx context.Context, userID, ifNoneMatch string) (domain.Avatar, error)
 }
 
 // Clock gives the current time. Tests inject a fixed time.

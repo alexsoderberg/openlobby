@@ -309,6 +309,7 @@ func TestInternalPathsAreNotFound(t *testing.T) {
 		assertError(t, send(handler, method, "/internal/sessions/validate", cookieHeader(goodToken)), http.StatusNotFound, "not_found")
 	}
 	assertError(t, send(handler, http.MethodPost, "/internal/users/lookup", nil), http.StatusNotFound, "not_found")
+	assertError(t, send(handler, http.MethodGet, "/internal/users/"+userID+"/avatar", cookieHeader(goodToken)), http.StatusNotFound, "not_found")
 	assertNoUpstreamCalls(t, s)
 }
 

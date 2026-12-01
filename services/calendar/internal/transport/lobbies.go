@@ -154,7 +154,7 @@ func playerBodies(players []domain.Player) ([]publicapi.LobbyPlayer, error) {
 		for _, goal := range player.Goals {
 			goals = append(goals, itemBody(goal))
 		}
-		refs = append(refs, publicapi.LobbyPlayer{UserId: userID, DisplayName: player.DisplayName, GameRoleId: roleID, PreferredGameRoles: choices, Goals: &goals})
+		refs = append(refs, publicapi.LobbyPlayer{UserId: userID, DisplayName: player.DisplayName, HasAvatar: &player.HasAvatar, GameRoleId: roleID, PreferredGameRoles: choices, Goals: &goals})
 	}
 	return refs, nil
 }

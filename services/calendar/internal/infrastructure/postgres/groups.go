@@ -19,6 +19,9 @@ const (
 	selectMembershipSQL = `SELECT user_id, role FROM group_members WHERE group_id = $1 AND user_id = $2`
 	// The tie-break on user_id keeps the order stable when two members joined at the same time.
 	selectMembersSQL = `SELECT user_id, role FROM group_members WHERE group_id = $1 ORDER BY joined_at, user_id`
+	// The viewer's rows come from group_members_user_id_idx, the owner's from the primary key (group_id, user_id) (ADR 0018 point 3).
+	sharesGroupSQL = `SELECT EXISTS (SELECT 1 FROM group_members a JOIN group_members b ON b.group_id = a.group_id
+		WHERE a.user_id = $1 AND b.user_id = $2)`
 )
 
 // groupRepo implements the group ports of the application layer.
@@ -68,6 +71,13 @@ func (r groupRepo) Group(ctx context.Context, groupID string) (domain.Group, err
 		return domain.Group{}, translate(err)
 	}
 	return group, nil
+}
+
+// SharesGroup tells whether the two users are members of one group now.
+func (r groupRepo) SharesGroup(ctx context.Context, userID, otherUserID string) (bool, error) {
+	var shares bool
+	err := r.s.db.QueryRowContext(ctx, sharesGroupSQL, userID, otherUserID).Scan(&shares)
+	return shares, translate(err)
 }
 
 // Membership returns the user's membership of the group. Not being a member is no error.

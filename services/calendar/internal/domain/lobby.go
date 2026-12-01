@@ -78,7 +78,10 @@ func (l Lobby) WithRoleSlots(slots []RoleSlot) Lobby {
 type Player struct {
 	UserID      string
 	DisplayName string
-	GameRoleID  *string
+	// HasAvatar is auth's flag and IsMember: a former member's picture is not shown (ADR 0018 point 4).
+	HasAvatar  bool
+	IsMember   bool
+	GameRoleID *string
 	// PreferredGameRoles are for the lobby's game only, and empty for a player who is no longer a member (ADR 0022).
 	PreferredGameRoles []PreferredGameRole
 	// Goals are the player's goals of the lobby's game on the drop list of its Named activity, and empty for a player

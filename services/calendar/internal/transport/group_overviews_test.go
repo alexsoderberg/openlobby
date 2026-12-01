@@ -45,7 +45,7 @@ func TestListGroupOverviewsSendsEveryKeyWithNullsAndFiveMembers(t *testing.T) {
 		{Group: domain.Group{ID: missingID, Name: "Sunday"}, MemberCount: 1},
 	}}
 
-	list := listOverviews(t, store, &fakeDirectory{names: names})
+	list := listOverviews(t, store, &fakeDirectory{names: names, avatars: map[string]bool{members[1].UserID: true}})
 
 	if len(list) != 2 {
 		t.Fatalf("got %d overviews, want 2", len(list))
@@ -55,8 +55,9 @@ func TestListGroupOverviewsSendsEveryKeyWithNullsAndFiveMembers(t *testing.T) {
 		t.Fatalf("overview %v, want Friday with 7 members", friday)
 	}
 	if got := friday["members"].([]any); len(got) != domain.MaxOverviewMembers ||
-		!reflect.DeepEqual(got[0], map[string]any{"userId": members[0].UserID, "displayName": "Person A"}) {
-		t.Fatalf("members %v, want five UserRefs in order", got)
+		!reflect.DeepEqual(got[0], map[string]any{"userId": members[0].UserID, "displayName": "Person A", "hasAvatar": false}) ||
+		got[1].(map[string]any)["hasAvatar"] != true {
+		t.Fatalf("members %v, want five UserRefs in order, hasAvatar always sent", got)
 	}
 	wantLobby := map[string]any{
 		"gameName": nil, "modeName": nil, "activityName": nil, "gameGenre": nil, "maxPlayers": nil,

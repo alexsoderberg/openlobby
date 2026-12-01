@@ -49,13 +49,16 @@ func (l *Lobbies) Get(ctx context.Context, groupID, lobbyID, callerID string) (d
 	for i, player := range players {
 		ids[i] = player.UserID
 	}
-	names, err := l.names.DisplayNames(ctx, ids)
+	profiles, err := l.names.Profiles(ctx, ids)
 	if err != nil {
-		return domain.Lobby{}, nil, fmt.Errorf("look up display names: %w", err)
+		return domain.Lobby{}, nil, fmt.Errorf("look up profiles: %w", err)
 	}
 	var goals []*domain.Item
 	for i := range players {
-		players[i].DisplayName = names[players[i].UserID]
+		profile := profiles[players[i].UserID]
+		players[i].DisplayName = profile.DisplayName
+		// A former member's picture is not shown (ADR 0018 point 4).
+		players[i].HasAvatar = profile.HasAvatar && players[i].IsMember
 		for k := range players[i].Goals {
 			goals = append(goals, &players[i].Goals[k])
 		}

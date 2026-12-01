@@ -22,6 +22,7 @@ import (
 // Defines values for ErrorBodyCode.
 const (
 	ErrorBodyCodeActivityTaken           ErrorBodyCode = "activity_taken"
+	ErrorBodyCodeAvatarNotFound          ErrorBodyCode = "avatar_not_found"
 	ErrorBodyCodeDropItemTaken           ErrorBodyCode = "drop_item_taken"
 	ErrorBodyCodeGameImageNotFound       ErrorBodyCode = "game_image_not_found"
 	ErrorBodyCodeGameNotFound            ErrorBodyCode = "game_not_found"
@@ -68,6 +69,8 @@ const (
 func (e ErrorBodyCode) Valid() bool {
 	switch e {
 	case ErrorBodyCodeActivityTaken:
+		return true
+	case ErrorBodyCodeAvatarNotFound:
 		return true
 	case ErrorBodyCodeDropItemTaken:
 		return true
@@ -729,6 +732,9 @@ type LobbyPlayer struct {
 	// Goals The player's goals for the lobby's game whose item is on the drop list of the lobby's Named activity, ordered by `itemId`, with names resolved within the 3 second budget of the read. Empty for a lobby with no game or no Named activity, and for a player who is no longer a member of the group (REQ-0030, ADR 0029 section 5). Not in `required` so that existing fixtures stay valid, but the server always sends it.
 	Goals *[]Item `json:"goals"`
 
+	// HasAvatar `true` when `auth` holds the person's picture and the person is a member of the group of this view now (ADR 0018). The frontend then loads `/api/users/{userId}/avatar`. Not in `required` so that existing fixtures stay valid, but the server always sends it.
+	HasAvatar *bool `json:"hasAvatar"`
+
 	// PreferredGameRoles The player's preferred game roles for the lobby's game, all its modes. Empty for a lobby with no game and for a player who is no longer a member of the group (ADR 0022). Not in `required` so that existing fixtures stay valid, but the server always sends it.
 	PreferredGameRoles *[]PreferredGameRole `json:"preferredGameRoles"`
 	UserId             openapi_types.UUID   `json:"userId"`
@@ -740,6 +746,9 @@ type MaxPlayers = int
 // Member defines model for Member.
 type Member struct {
 	DisplayName string `json:"displayName"`
+
+	// HasAvatar `true` when `auth` holds the person's picture and the person is a member of the group of this view now (ADR 0018). The frontend then loads `/api/users/{userId}/avatar`. Not in `required` so that existing fixtures stay valid, but the server always sends it.
+	HasAvatar *bool `json:"hasAvatar"`
 
 	// PreferredGameRoles The member's preferred game roles (ADR 0022). Not in `required` so that existing fixtures stay valid, but the server always sends it.
 	PreferredGameRoles *[]PreferredGameRole `json:"preferredGameRoles"`
@@ -880,8 +889,11 @@ type SetPreferredGameRolesRequest struct {
 
 // UserRef defines model for UserRef.
 type UserRef struct {
-	DisplayName string             `json:"displayName"`
-	UserId      openapi_types.UUID `json:"userId"`
+	DisplayName string `json:"displayName"`
+
+	// HasAvatar `true` when `auth` holds the person's picture and the person is a member of the group of this view now (ADR 0018). The frontend then loads `/api/users/{userId}/avatar`. Not in `required` so that existing fixtures stay valid, but the server always sends it.
+	HasAvatar *bool              `json:"hasAvatar"`
+	UserId    openapi_types.UUID `json:"userId"`
 }
 
 // ActivityIdPath defines model for ActivityIdPath.
@@ -1160,6 +1172,15 @@ type ReplacePreferredGameRolesParams struct {
 	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
 }
 
+// GetUserAvatarParams defines parameters for GetUserAvatar.
+type GetUserAvatarParams struct {
+	// XRequestId Correlation ID (ADR 0001). A valid value is kept and passed on. A missing or invalid value is replaced by a new one. The response always contains `X-Request-Id`.
+	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
+
+	// IfNoneMatch The `ETag` of a picture the browser already has.
+	IfNoneMatch *string `json:"If-None-Match,omitempty"`
+}
+
 // CreateGameJSONRequestBody defines body for CreateGame for application/json ContentType.
 type CreateGameJSONRequestBody = CreateGameRequest
 
@@ -1306,6 +1327,9 @@ type ServerInterface interface {
 	// ReplacePreferredGameRoles Replace the caller's preferred game roles
 	// (PUT /api/users/me/preferred-game-roles)
 	ReplacePreferredGameRoles(w http.ResponseWriter, r *http.Request, params ReplacePreferredGameRolesParams)
+	// GetUserAvatar Get a person's picture
+	// (GET /api/users/{userId}/avatar)
+	GetUserAvatar(w http.ResponseWriter, r *http.Request, userId string, params GetUserAvatarParams)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -3355,6 +3379,75 @@ func (siw *ServerInterfaceWrapper) ReplacePreferredGameRoles(w http.ResponseWrit
 	handler.ServeHTTP(w, r)
 }
 
+// GetUserAvatar operation middleware
+func (siw *ServerInterfaceWrapper) GetUserAvatar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetUserAvatarParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Request-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Request-Id")]; found {
+		var XRequestId RequestIdHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Request-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", valueList[0], &XRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Request-Id", Err: err})
+			return
+		}
+
+		params.XRequestId = &XRequestId
+
+	}
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUserAvatar(w, r, userId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -3508,6 +3601,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/games/{gameId}/activities/{activityId}/items/{itemId}", wrapper.RemoveDropItem)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/games/{gameId}/activities/{activityId}/items/{itemId}", wrapper.AddDropItem)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/items/{itemId}/icon", wrapper.GetItemIcon)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/users/{userId}/avatar", wrapper.GetUserAvatar)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/users/me/preferred-game-roles", wrapper.GetPreferredGameRoles)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/users/me/preferred-game-roles", wrapper.ReplacePreferredGameRoles)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/users/me/goals", wrapper.GetGoals)
@@ -7026,6 +7120,131 @@ func (response ReplacePreferredGameRoles503JSONResponse) VisitReplacePreferredGa
 	return err
 }
 
+type GetUserAvatarRequestObject struct {
+	UserId string `json:"userId"`
+	Params GetUserAvatarParams
+}
+
+type GetUserAvatarResponseObject interface {
+	VisitGetUserAvatarResponse(w http.ResponseWriter) error
+}
+
+type GetUserAvatar200ResponseHeaders struct {
+	CacheControl        *string
+	ETag                *string
+	XContentTypeOptions *string
+}
+
+type GetUserAvatar200ImagepngResponse struct {
+	Body          io.Reader
+	Headers       GetUserAvatar200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetUserAvatar200ImagepngResponse) VisitGetUserAvatarResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "image/png")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		w.Header().Set("X-Content-Type-Options", fmt.Sprint(*response.Headers.XContentTypeOptions))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetUserAvatar304ResponseHeaders struct {
+	CacheControl        *string
+	ETag                *string
+	XContentTypeOptions *string
+}
+
+type GetUserAvatar304Response struct {
+	Headers GetUserAvatar304ResponseHeaders
+}
+
+func (response GetUserAvatar304Response) VisitGetUserAvatarResponse(w http.ResponseWriter) error {
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		w.Header().Set("X-Content-Type-Options", fmt.Sprint(*response.Headers.XContentTypeOptions))
+	}
+	w.WriteHeader(304)
+	return nil
+}
+
+type GetUserAvatar401JSONResponse struct{ UnauthenticatedJSONResponse }
+
+func (response GetUserAvatar401JSONResponse) VisitGetUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUserAvatar404JSONResponse ErrorResponse
+
+func (response GetUserAvatar404JSONResponse) VisitGetUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUserAvatar500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetUserAvatar500JSONResponse) VisitGetUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUserAvatar503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response GetUserAvatar503JSONResponse) VisitGetUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// ListGames List the game list (system admin)
@@ -7142,6 +7361,9 @@ type StrictServerInterface interface {
 	// ReplacePreferredGameRoles Replace the caller's preferred game roles
 	// (PUT /api/users/me/preferred-game-roles)
 	ReplacePreferredGameRoles(ctx context.Context, request ReplacePreferredGameRolesRequestObject) (ReplacePreferredGameRolesResponseObject, error)
+	// GetUserAvatar Get a person's picture
+	// (GET /api/users/{userId}/avatar)
+	GetUserAvatar(ctx context.Context, request GetUserAvatarRequestObject) (GetUserAvatarResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -8292,6 +8514,33 @@ func (sh *strictHandler) ReplacePreferredGameRoles(w http.ResponseWriter, r *htt
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReplacePreferredGameRolesResponseObject); ok {
 		if err := validResponse.VisitReplacePreferredGameRolesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetUserAvatar operation middleware
+func (sh *strictHandler) GetUserAvatar(w http.ResponseWriter, r *http.Request, userId string, params GetUserAvatarParams) {
+	var request GetUserAvatarRequestObject
+
+	request.UserId = userId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetUserAvatar(ctx, request.(GetUserAvatarRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetUserAvatar")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetUserAvatarResponseObject); ok {
+		if err := validResponse.VisitGetUserAvatarResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

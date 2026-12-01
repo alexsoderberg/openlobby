@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"openlobby/pkg/requestid"
+	"openlobby/services/calendar/internal/application"
 	"openlobby/services/calendar/internal/domain"
 	"openlobby/services/calendar/internal/infrastructure/authclient"
 )
@@ -123,8 +125,8 @@ func idsFor(n int) []string {
 	return ids
 }
 
-// TestDisplayNamesSplitsLargeListsIntoBatchesOf100 checks the limit of 100 (ADR 0003): 100 IDs is one call, 101 is two.
-func TestDisplayNamesSplitsLargeListsIntoBatchesOf100(t *testing.T) {
+// TestProfilesSplitsLargeListsIntoBatchesOf100 checks the limit of 100 (ADR 0003): 100 IDs is one call, 101 is two.
+func TestProfilesSplitsLargeListsIntoBatchesOf100(t *testing.T) {
 	tests := []struct {
 		name        string
 		count       int
@@ -153,7 +155,7 @@ func checkBatches(t *testing.T, count int, wantBatches []int) {
 	stub := httptest.NewServer(answerNames(t, names, &batches))
 	defer stub.Close()
 
-	got, err := newDirectory(t, stub.URL).DisplayNames(context.Background(), ids)
+	got, err := newDirectory(t, stub.URL).Profiles(context.Background(), ids)
 
 	if err != nil {
 		t.Fatal(err)
@@ -165,15 +167,28 @@ func checkBatches(t *testing.T, count int, wantBatches []int) {
 }
 
 // assertNames checks that got holds exactly the names of want.
-func assertNames(t *testing.T, got, want map[string]string) {
+func assertNames(t *testing.T, got map[string]application.UserProfile, want map[string]string) {
 	t.Helper()
 	if len(got) != len(want) {
 		t.Fatalf("got %d names, want %d", len(got), len(want))
 	}
 	for id, name := range want {
-		if got[id] != name {
-			t.Fatalf("name of %s is %q, want %q", id, got[id], name)
+		if got[id].DisplayName != name {
+			t.Fatalf("name of %s is %q, want %q", id, got[id].DisplayName, name)
 		}
+	}
+}
+
+// hasAvatar is taken from auth's lookup as it is (ADR 0018 point 4).
+func TestProfilesMapsHasAvatar(t *testing.T) {
+	stub := httptest.NewServer(fixedBody(t, http.StatusOK, `{"users":[{"userId":"`+aliceID+`","displayName":"Alex","hasAvatar":true},{"userId":"`+bobID+`","displayName":"Bo","hasAvatar":false}]}`))
+	defer stub.Close()
+
+	got, err := newDirectory(t, stub.URL).Profiles(context.Background(), []string{aliceID, bobID})
+
+	want := map[string]application.UserProfile{aliceID: {DisplayName: "Alex", HasAvatar: true}, bobID: {DisplayName: "Bo"}}
+	if err != nil || !maps.Equal(got, want) {
+		t.Fatalf("profiles %v, error %v; want %v", got, err, want)
 	}
 }
 
@@ -187,17 +202,17 @@ func batchSizes(batches [][]string) []int {
 
 // The lookup has one deadline for all batches. The first batch is answered after 3 s and the second never is. One
 // shared deadline ends the lookup at about 5 s; a deadline per batch would take about 8 s (ADR 0004, amendment 2026-11-02).
-func TestDisplayNamesSharesOneDeadlineAcrossBatches(t *testing.T) {
+func TestProfilesSharesOneDeadlineAcrossBatches(t *testing.T) {
 	var calls atomic.Int32
 	stub := httptest.NewServer(slowSecondBatch(t, &calls))
 	defer stub.Close()
 
 	start := time.Now()
-	got, err := newDirectory(t, stub.URL).DisplayNames(context.Background(), idsFor(maxIDsPerCall+1))
+	got, err := newDirectory(t, stub.URL).Profiles(context.Background(), idsFor(maxIDsPerCall+1))
 	elapsed := time.Since(start)
 
 	if got != nil {
-		t.Fatalf("names %v returned with an error", got)
+		t.Fatalf("profiles %v returned with an error", got)
 	}
 	if !errors.Is(err, domain.ErrUnavailable) {
 		t.Fatalf("err = %v, want ErrUnavailable", err)
@@ -207,7 +222,7 @@ func TestDisplayNamesSharesOneDeadlineAcrossBatches(t *testing.T) {
 	}
 }
 
-func TestDisplayNamesSendsRequestIDToAuth(t *testing.T) {
+func TestProfilesSendsRequestIDToAuth(t *testing.T) {
 	var gotRequestID string
 	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotRequestID = r.Header.Get(requestid.Header)
@@ -221,8 +236,8 @@ func TestDisplayNamesSendsRequestIDToAuth(t *testing.T) {
 	directory := newDirectory(t, stub.URL)
 
 	requestid.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if _, err := directory.DisplayNames(r.Context(), []string{aliceID}); err != nil {
-			t.Errorf("DisplayNames: %v", err)
+		if _, err := directory.Profiles(r.Context(), []string{aliceID}); err != nil {
+			t.Errorf("Profiles: %v", err)
 		}
 	})).ServeHTTP(httptest.NewRecorder(), request)
 
@@ -267,16 +282,16 @@ func authAnswers(t *testing.T) []authAnswer {
 	}
 }
 
-func TestDisplayNamesMapsAuthAnswers(t *testing.T) {
+func TestProfilesMapsAuthAnswers(t *testing.T) {
 	for _, answer := range authAnswers(t) {
 		t.Run(answer.name, func(t *testing.T) {
 			stub := httptest.NewServer(answer.handler)
 			defer stub.Close()
 
-			got, err := newDirectory(t, stub.URL).DisplayNames(context.Background(), []string{aliceID, bobID})
+			got, err := newDirectory(t, stub.URL).Profiles(context.Background(), []string{aliceID, bobID})
 
 			if got != nil {
-				t.Fatalf("names %v returned with an error", got)
+				t.Fatalf("profiles %v returned with an error", got)
 			}
 			if errors.Is(err, domain.ErrUnavailable) != answer.wantUnavailable {
 				t.Fatalf("unavailable = %v, want %v (err %v)", errors.Is(err, domain.ErrUnavailable), answer.wantUnavailable, err)
@@ -289,15 +304,15 @@ func TestDisplayNamesMapsAuthAnswers(t *testing.T) {
 }
 
 // A base URL that cannot form a request is a bug of the caller: a plain error (500), not "unavailable" (503).
-func TestDisplayNamesMalformedBaseURLIsNotUnavailable(t *testing.T) {
-	_, err := newDirectory(t, "http://[::1").DisplayNames(context.Background(), []string{aliceID})
+func TestProfilesMalformedBaseURLIsNotUnavailable(t *testing.T) {
+	_, err := newDirectory(t, "http://[::1").Profiles(context.Background(), []string{aliceID})
 
 	if err == nil || errors.Is(err, domain.ErrUnavailable) {
 		t.Fatalf("err = %v, want a plain error", err)
 	}
 }
 
-func TestDisplayNamesIsUnavailableWhenAuthIsDown(t *testing.T) {
+func TestProfilesIsUnavailableWhenAuthIsDown(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen: %v", err)
@@ -307,7 +322,7 @@ func TestDisplayNamesIsUnavailableWhenAuthIsDown(t *testing.T) {
 		t.Fatalf("close listener: %v", err)
 	}
 
-	_, err = newDirectory(t, "http://"+address).DisplayNames(context.Background(), []string{aliceID})
+	_, err = newDirectory(t, "http://"+address).Profiles(context.Background(), []string{aliceID})
 
 	if !errors.Is(err, domain.ErrUnavailable) {
 		t.Fatalf("err = %v, want ErrUnavailable", err)
@@ -315,7 +330,7 @@ func TestDisplayNamesIsUnavailableWhenAuthIsDown(t *testing.T) {
 }
 
 // The caller's deadline bounds the lookup, so an auth that does not answer in time is unavailable.
-func TestDisplayNamesIsUnavailableWhenAuthIsSlow(t *testing.T) {
+func TestProfilesIsUnavailableWhenAuthIsSlow(t *testing.T) {
 	stub := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		// The body is read first: the server notices a closed connection only after that.
 		if _, err := io.Copy(io.Discard, r.Body); err != nil {
@@ -327,7 +342,7 @@ func TestDisplayNamesIsUnavailableWhenAuthIsSlow(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), shortTimeout)
 	defer cancel()
 
-	_, err := newDirectory(t, stub.URL).DisplayNames(ctx, []string{aliceID})
+	_, err := newDirectory(t, stub.URL).Profiles(ctx, []string{aliceID})
 
 	if !errors.Is(err, domain.ErrUnavailable) {
 		t.Fatalf("err = %v, want ErrUnavailable", err)
