@@ -94,7 +94,7 @@ Gateway: route `GET /api/groups/{groupId}/feed` to `calendar`, session required.
 
 **11. Frontend.** A "Group feed" section in the group view (`/groups/{groupId}`), newest first, one text line per event, no links:
 - Text from `kind`, the user's display name, the label (the shared label function of ADR 0017) and the local date and clock time of `lobbyStartsAt` (ADR 0013).
-- `PersonAvatar` (ADR 0018) before the name.
+- `PersonAvatar` (read `Avatar`, ADR 0018 Amendment 2026-12-01) (ADR 0018) before the name.
 - New entries (IDs not seen before a reload) are highlighted briefly. The duration is the UI expert's (ASSUMPTION).
 - Empty text. All text in the i18n catalog. On a phone the lines wrap and do not scroll sideways (REQ-0012).
 
@@ -112,7 +112,7 @@ Build starts after ADR 0017 is finished (its PR6 merged). F-1 and L-1 (ADR 0019)
 |---|---|---|---|
 | F-1 | Migration `0008_group_events.sql` with up, down, the `GRANT USAGE ON SEQUENCE`, and an integration test that runs the inserts and reads as the runtime role `calendar`. Domain event rules, with unit tests for each row of point 2, including "Lobby full" with and without a limit and a denied join recording nothing. `JoinState` and its SQL extended for the lobby's three names (point 10). `LobbyTx.AddFeedEvent`, the writes in create, join and leave, with integration tests: a rolled-back write leaves no event; order on ties. The periodic removal job with a test at a fake clock: events older than 7 days are removed, newer ones kept, the job runs at start. No contract change and no read endpoint yet. | backend-expert | none (serial with L-1) |
 | F-2 | `FeedEvent` and `GET /api/groups/{groupId}/feed` in `api/calendar/openapi.yaml`, generated code, read use case with `FeedLimit`, `FeedRetention` and the name lookup, `hasAvatar` by the group rule, gateway route. Tests: non-member 404, malformed ID 404, the limit of 20, the 7-day filter, lookup failure 503, names are the current names, a left member's line shows the name and initials. | backend-expert | F-1, A-2 (ADR 0018) |
-| F-3 | Group feed section in the group view: text lines from the catalog, the shared label function, the time of `lobbyStartsAt`, `PersonAvatar`, empty text, phone layout. Tests: each kind renders its text, "Open" for a null game name, no link, empty state, the line shows the lobby start time. | ui-ux-expert | F-2, A-3 (ADR 0018) |
+| F-3 | Group feed section in the group view: text lines from the catalog, the shared label function, the time of `lobbyStartsAt`, `PersonAvatar` (read `Avatar`, ADR 0018 Amendment 2026-12-01), empty text, phone layout. Tests: each kind renders its text, "Open" for a null game name, no link, empty state, the line shows the lobby start time. | ui-ux-expert | F-2, A-3 (ADR 0018) |
 | F-4 | Highlight of new entries when a live reload brings them, using the ID diff of the reload. Tests with the fake live source: a new entry is highlighted, an unchanged feed is not re-rendered. | ui-ux-expert | F-3, L-4 (ADR 0019) |
 
 ## Not built now (YAGNI)
