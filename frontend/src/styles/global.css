@@ -488,6 +488,11 @@ a:where(:not([data-slot="button"])) {
   text-align: start;
 }
 
+/* Room around a game logo only, so a text-only field keeps the height of the other fields (ADR 0021). */
+[data-slot="select-trigger"]:has([data-slot="game-logo"]) {
+  padding-block: var(--space-1);
+}
+
 [data-slot="select-content"] {
   transform-origin: var(--radix-select-content-transform-origin);
 }

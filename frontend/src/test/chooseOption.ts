@@ -13,11 +13,20 @@ export async function chooseOption(combobox: HTMLElement, name: string) {
   await settle();
 }
 
+/** The text a screen reader reads: decorative parts, such as a game logo, left out. */
+const spokenText = (element: HTMLElement) => {
+  const copy = element.cloneNode(true) as HTMLElement;
+  copy
+    .querySelectorAll('[aria-hidden="true"]')
+    .forEach((part) => part.remove());
+  return copy.textContent;
+};
+
 /** The option names of a dropdown list: opened with Enter, read, closed with Escape. */
 export async function optionNames(combobox: HTMLElement) {
   fireEvent.keyDown(combobox, { key: "Enter" });
   const options = openList().getAllByRole("option");
   fireEvent.keyDown(options[0], { key: "Escape" });
   await settle();
-  return options.map((option) => option.textContent);
+  return options.map(spokenText);
 }
