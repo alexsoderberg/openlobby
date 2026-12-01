@@ -79,7 +79,7 @@ DECISION, user, 2026-11-15: built in two small PRs, logo first. PR 1: the logo (
 9. DECISION, user, 2026-11-15 (ADR 0026, point 4): any logged-in user may load a game logo or cover.
 
 ## Amendment 2026-11-16 (game choice and logo size)
-Status stays Decided. Feature F-030 (EXTEND, not a new feature). Two parts, both DECISION, user, 2026-11-16. The game choice part needs the Dropdown list of REQ-0027, because a native option cannot show an image, so it is built after REQ-0027.
+Status stays Decided. Feature F-030 (EXTEND, not a new feature). Two parts, both DECISION, user, 2026-11-16. The game choice part needs the Dropdown list of REQ-0027, because a native option cannot show an image, so it is built after REQ-0027 (built in #176).
 
 Sizes (design tokens, ADR 0023): the game logo in the game list, the game form and the game choice is `--size-game-logo` (2.5rem); on the Next up card and the lobby page it is `--size-game-logo-large` (4rem).
 
