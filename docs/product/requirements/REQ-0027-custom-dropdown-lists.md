@@ -1,5 +1,5 @@
 # REQ-0027. Custom dropdown lists
-Status: Decided
+Status: Implemented
 Feature: F-045
 Priority: Should (product owner's judgment: the change is to look and keyboard behaviour only, and no core flow depends on it; the user wrote "must be improved"). Order decided by the user, 2026-11-16 (see Decisions).
 Architecture: ADR 0027 (Radix Select, with the amendments of ADR 0021 and ADR 0023 it requires)
