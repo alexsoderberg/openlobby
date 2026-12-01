@@ -47,3 +47,6 @@ F-029 (this requirement). F-001 and REQ-0001 (the login is the source of the pic
 - DECISION (user, 2026-11-10): a picture is only shown to, and only available to, people who share a group with its owner now. A former member no longer gets the pictures of that group's members. This confirms the non-member criterion above.
 - DECISION (user, 2026-11-10): animated Discord pictures are shown as a still image (the first frame).
 - For the architect: where the picture reference is stored (the auth profile has no avatar field today, `api/auth/openapi.yaml`), how it reaches the calendar views (member and player names), and how the image is delivered. Loading the image directly from Discord reveals the viewer's IP address to Discord, and the content security policy must allow it. The delivery route is the architect's decision.
+
+## Amendment 2026-12-01
+Status stays Decided. The shape of the avatar follows REQ-0029 item 10 and ADR 0028 section 9: the Avatar is a square with 4 px corners (`--radius-sm`), not a circle, with the picture or the initials inside it. Where the criteria above say "round" (the initials "in the same round form as today", and "the initials circle"), read "square". The criteria themselves are not rewritten.
