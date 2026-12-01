@@ -1,5 +1,5 @@
 # Template for conf.d/default.conf. The image's entrypoint replaces ${GATEWAY_URL} from the environment.
-# Other $ variables are nginx's own and are not touched.
+# Other $ variables are nginx's own and are not touched. The routes are in app.inc, shared with host-proxy.conf.template.
 
 server {
     listen 80;
@@ -31,17 +31,10 @@ server {
 
     # Resolved per request through Docker's DNS, so a restarted gateway gets its new address (ADR 0009).
     resolver 127.0.0.11 valid=10s ipv6=off;
+
     set $gateway_upstream "${GATEWAY_URL}";
 
-    location ~ ^/api/auth/(login|callback)$ {
-        limit_req zone=login burst=5 nodelay;
-        error_page 429 = @login_failed;
-        proxy_pass $gateway_upstream;
-    }
-
-    location / {
-        proxy_pass $gateway_upstream;
-    }
+    include /etc/nginx/app.inc;
 
     # add_header in this block replaces the inherited set, so the security headers are repeated here (ADR 0005, 0009).
     location @login_failed {

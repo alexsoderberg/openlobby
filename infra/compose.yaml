@@ -54,6 +54,7 @@ services:
     volumes:
       - ./edge/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./edge/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./edge/app.inc:/etc/nginx/app.inc:ro
       - certs:/etc/letsencrypt:ro
       - acme-webroot:/var/www/acme:ro
     networks: [public, edge-gateway]

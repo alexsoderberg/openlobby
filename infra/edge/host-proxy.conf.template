@@ -1,0 +1,32 @@
+# Template for conf.d/default.conf in the Raspberry Pi setup (infra/README.md, "Behind an existing nginx"). The host nginx
+# terminates TLS and sends plain HTTP to 127.0.0.1:8088, so there is no TLS, no HSTS and no ACME location here.
+# ${GATEWAY_URL} and ${TRUSTED_PROXY_ADDRESS} come from the environment (compose.pi.yaml).
+
+server {
+    listen 80;
+    add_header Referrer-Policy same-origin always;
+
+    # Only the host nginx reaches this port, from the bridge gateway address. It replaces the client's X-Forwarded-For
+    # with the client address, so the client address is read from that header for this one trusted source only.
+    set_real_ip_from ${TRUSTED_PROXY_ADDRESS};
+    real_ip_header X-Forwarded-For;
+
+    # Set by edge and never taken from the client (ADR 0009).
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Host $host;
+
+    # Resolved per request through Docker's DNS, so a restarted gateway gets its new address (ADR 0009).
+    resolver 127.0.0.11 valid=10s ipv6=off;
+
+    set $gateway_upstream "${GATEWAY_URL}";
+
+    include /etc/nginx/app.inc;
+
+    # add_header in this block replaces the inherited set, so the headers are repeated here (ADR 0005, 0009).
+    location @login_failed {
+        add_header Cache-Control "no-store" always;
+        add_header Referrer-Policy same-origin always;
+        return 302 /?loginError=login_failed;
+    }
+}

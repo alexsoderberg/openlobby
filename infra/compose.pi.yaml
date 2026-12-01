@@ -1,0 +1,23 @@
+# Raspberry Pi behind the host's own nginx, which terminates TLS (infra/README.md, "Behind an existing nginx").
+# Use with the base file: docker compose -f infra/compose.yaml -f infra/compose.pi.yaml up -d --build --wait
+services:
+  edge:
+    environment:
+      # The bridge gateway of the public network, the only source address that edge trusts for X-Forwarded-For.
+      TRUSTED_PROXY_ADDRESS: 10.231.0.1
+    # Loopback only: the host nginx is the one entry point.
+    ports: !override
+      - "127.0.0.1:8088:80"
+    volumes: !override
+      - ./edge/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./edge/host-proxy.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./edge/app.inc:/etc/nginx/app.inc:ro
+  certbot:
+    # The host runs certbot --nginx. No profile is ever enabled, so this service does not start.
+    profiles: [pi-disabled]
+networks:
+  # Pinned so that the trusted gateway address is known (TRUSTED_PROXY_ADDRESS). Must not overlap the home LAN.
+  public:
+    ipam:
+      config:
+        - subnet: 10.231.0.0/24
