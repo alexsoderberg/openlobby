@@ -1,6 +1,6 @@
 # Operations (infra)
 
-The stack runs with Docker Compose on one Raspberry Pi 5 (ADR 0008, ADR 0009). It needs Docker Compose 2.24 or later, GNU make, bash, curl and openssl. Configuration comes from `infra/.env` (see `.env.example`).
+The stack runs with Docker Compose on one Raspberry Pi 5 (ADR 0008, ADR 0009). It needs Docker Compose 2.24.4 or later (the `!override` tag of `compose.pi.yaml` needs 2.24.4), GNU make, bash, curl and openssl. Configuration comes from `infra/.env` (see `.env.example`).
 
 ## Local start
 
@@ -32,6 +32,41 @@ Database role passwords are set only when the `pgdata` volume is first initialis
 3. Obtain the certificate. The lineage is named `openlobby`, which is the path edge reads:
    `docker compose -f infra/compose.yaml run --rm --entrypoint certbot certbot certonly --webroot -w /var/www/acme --cert-name openlobby -d <domain> -m <email> --agree-tos --no-eff-email`
 4. Start everything: `docker compose -f infra/compose.yaml up -d --build --wait`. The new `edge` replaces the bootstrap one.
+
+## Behind an existing nginx (Raspberry Pi)
+
+When the host already runs nginx for other apps on ports 80 and 443, the host stays the entry point and edge runs without TLS on loopback. Use `infra/compose.pi.yaml` on top of `compose.yaml`: edge publishes only `127.0.0.1:8088`, plain HTTP, and `certbot` does not start. Skip the first-certificate and renewal steps above; the host's certbot does TLS.
+
+1. Put the host server block for the subdomain in place. The port 80 block proxies to edge and has no TLS yet; certbot adds the 443 block:
+
+   ```nginx
+   server {
+       listen 80;
+       server_name <subdomain>;
+
+       location / {
+           proxy_pass http://127.0.0.1:8088;
+           proxy_set_header Host $host;
+           proxy_set_header X-Forwarded-For $remote_addr;
+       }
+   }
+   ```
+
+   Check and reload: `sudo nginx -t && sudo systemctl reload nginx`.
+
+2. Set `DISCORD_REDIRECT_URI=https://<subdomain>/api/auth/callback` in `infra/.env`, and register the same URI in the Discord application used for production.
+3. Start the stack. If it ever ran without the overlay, first remove its network, which has no pinned subnet: `docker compose -p openlobby -f infra/compose.yaml down` and `docker network rm openlobby_public`. Then run `docker compose -f infra/compose.yaml -f infra/compose.pi.yaml up -d --build --wait`.
+4. Get the certificate: `sudo certbot --nginx -d <subdomain>`. Answer yes to the redirect question. Certbot writes the 443 block, copies the proxy locations into it, adds the redirect to the port 80 block, checks the configuration and reloads nginx. Certbot's own timer renews the certificate.
+5. Add HSTS to the 443 block that certbot wrote, then check and reload: `add_header Strict-Transport-Security "max-age=300" always;`, then `sudo nginx -t && sudo systemctl reload nginx`. Certbot does not add it. Raise it to 31536000 once HTTPS is proven stable.
+6. Test of the trust boundary:
+   - `docker network inspect openlobby_public --format '{{range .IPAM.Config}}{{.Gateway}}{{end}}'` must print `10.231.0.1`.
+   - `docker compose -f infra/compose.yaml -f infra/compose.pi.yaml logs edge` must show the caller's IP in the first field of each line, not `10.231.0.1`. If it shows `10.231.0.1`, the real-IP settings do not work and the login limit is shared by everyone.
+
+The live-updates location (`proxy_buffering off`, HTTP/1.1) is not added yet; add it to the host block when the gateway route ships (ADR 0019).
+
+Edge trusts `X-Forwarded-For` only from `10.231.0.1`, the bridge gateway of the pinned `public` subnet in `compose.pi.yaml`, so login rate limits apply per person. The host nginx replaces the header with `$remote_addr`, so a client cannot choose its address. Any process on the Pi can reach `127.0.0.1:8088` and so set the client address that the login limit uses. This is accepted because the Pi and its apps belong to the owner. Change the subnet and `TRUSTED_PROXY_ADDRESS` together if it overlaps the home LAN. The default setup (`compose.yaml` alone) trusts no forwarded header.
+
+Architectures: all base images (`golang`, `node:22-alpine`, `nginx:1.31.2-alpine`, `postgres:17`, distroless, `certbot/certbot`) have a `linux/arm64` variant, and no Dockerfile pins a platform or `GOARCH`. The frontend lockfile has the arm64 musl packages of the build tools (rolldown, lightningcss, Tailwind oxide). The images have not been built on arm64 yet; CI builds on amd64 runners only.
 
 ## Certificate renewal
 
