@@ -41,5 +41,5 @@ Replaces the criterion "Given that I click 'Log in with Discord' and approve in 
 The amendment is implemented with REQ-0012. Until then the login criterion above describes the behavior that is Implemented.
 
 ## Amendment 2026-11-10
-Status stays Implemented. Decided by the user on 2026-11-10 (idea: Discord avatars). Pending implementation.
+Status stays Implemented. Decided by the user on 2026-11-10 (idea: Discord avatars). Delivered by REQ-0016 (2026-12-01).
 - The out-of-scope line "Avatar images and profile editing." is now "Profile editing." Avatar images are in scope from REQ-0016: the Discord picture is taken at login, with the display name, and changes at the next login. Old wording: "Avatar images and profile editing."

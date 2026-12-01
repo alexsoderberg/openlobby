@@ -186,7 +186,7 @@ Open questions:
 - ASSUMPTION: Empty states use designed text, and loading uses placeholders instead of "Loading...". Exact copy is set by the UI expert. Failed loads on the dashboard use the page-level error with retry (ADR 0014, point 4), not toasts. Whether other actions use toasts is the UI expert's call.
 
 ## Amendment 2026-11-10 (ideas: avatars and live updates)
-Status stays Implemented. Decided by the user on 2026-11-10. Pending implementation. Binding for the UI expert.
+Status stays Implemented. Decided by the user on 2026-11-10. Avatars delivered by REQ-0016 (2026-12-01); live updates (REQ-0017) pending. Binding for the UI expert.
 1. Real-time updates: the dashboard shows lobby changes without a reload (REQ-0017). The out-of-scope line "Real-time updates" is now "Real-time updates in the MVP (REQ-0017 after the MVP)". Old wording: "Real-time updates, notifications, search, customizing the dashboard."
 2. Avatars: the Top bar and You page show my Discord picture when I have one, and initials otherwise (REQ-0016). Group icons stay generated initials. Old wording: "My avatar shows my initials ... because the MVP has no avatar images".
 3. The dashboard shows no Group feed. The Group feed is in the group view only (REQ-0018).
