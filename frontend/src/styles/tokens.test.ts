@@ -57,7 +57,7 @@ describe("design tokens", () => {
       "--color-control-line": "#7a7268",
       "--color-text": "#f2ede5",
       "--color-muted": "#aaa298",
-      "--color-signal": "#ff6a2b",
+      "--color-signal": "#c6f03a",
       "--color-on-signal": "#161412",
       "--color-danger": "#ff7a85",
       "--color-on-group": "#161412",

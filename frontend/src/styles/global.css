@@ -55,7 +55,7 @@
 
 /* Design tokens: the only place with colour, font, spacing, radius and motion values. One dark theme, "Stage"
    (ADR 0028 section 16). Text contrast is pinned by styles/tokens.test.ts; where signal may go by
-   styles/orangeRule.test.ts. A light theme later is a second set of values for these names. */
+   styles/signalRule.test.ts. A light theme later is a second set of values for these names. */
 :root {
   color-scheme: dark;
 
@@ -72,8 +72,8 @@
   --color-control-line: #7a7268;
   --color-text: #f2ede5;
   --color-muted: #aaa298;
-  /* The one accent: the closed list of the Orange rule (ADR 0028 section 16.4). Text only on the Next up band. */
-  --color-signal: #ff6a2b;
+  /* The one accent: the closed list of the Signal rule (ADR 0028 section 16.4). Text only on the Next up band. */
+  --color-signal: #c6f03a;
   --color-on-signal: #161412;
   --color-danger: #ff7a85;
   --color-scrim: rgb(0 0 0 / 0.6);
@@ -2876,7 +2876,7 @@ main:focus {
   color: var(--color-muted);
 }
 
-/* The marker of today: a signal bar under the day name (Orange rule item 3). */
+/* The marker of today: a signal bar under the day name (Signal rule item 3). */
 .running-order__heading[aria-current="date"] .running-order__weekday::after {
   content: "";
   display: block;
