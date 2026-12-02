@@ -42,7 +42,23 @@ const uiSources = readdirSync(uiDir)
   .filter((file) => file.endsWith(".tsx") && !file.includes(".test."))
   .map((file) => [file, readFileSync(join(uiDir, file), "utf8")] as const);
 
+// REQ-0029 Amendment 2026-12-02: the old orange signal value is gone from every style and component.
+const srcDir = join(import.meta.dirname, "..");
+const styleAndComponentFiles = readdirSync(srcDir, {
+  recursive: true,
+  encoding: "utf8",
+}).filter((file) => /\.(css|tsx?)$/.test(file) && !file.includes(".test."));
+
 describe("Signal rule", () => {
+  it("uses the old orange value in no style or component", () => {
+    expect(styleAndComponentFiles.length).toBeGreaterThan(0);
+    expect(
+      styleAndComponentFiles.filter((file) =>
+        /ff6a2b/i.test(readFileSync(join(srcDir, file), "utf8")),
+      ),
+    ).toEqual([]);
+  });
+
   it("uses signal in global.css only in the rules of the list", () => {
     const users = cssRules
       .filter(({ body }) => SIGNAL.test(body))
