@@ -64,10 +64,76 @@ func accessLog(logger *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		recorder := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		// Deferred, so a stream that the proxy aborts (http.ErrAbortHandler) still gets its line when it ends. Any
+		// other panic is a failure: it is logged as 500 and passed on.
+		defer func() {
+			recovered := recover()
+			if recovered != nil && recovered != any(http.ErrAbortHandler) {
+				recorder.status = http.StatusInternalServerError
+			}
+			logger.InfoContext(r.Context(), "request",
+				"method", r.Method, "path", httpapi.LogPath(r), "status", recorder.status, "duration", time.Since(start))
+			if recovered != nil {
+				panic(recovered)
+			}
+		}()
 		next.ServeHTTP(recorder, r)
-		logger.InfoContext(r.Context(), "request",
-			"method", r.Method, "path", httpapi.LogPath(r), "status", recorder.status, "duration", time.Since(start))
 	})
+}
+
+// streamWriteTimeout bounds each write of a stream, so a browser that stops reading ends its stream and does not
+// hold Shutdown (ADR 0019).
+const streamWriteTimeout = 10 * time.Second
+
+// streaming replaces the server's WriteTimeout for the whole response with a bound on each write, and cancels the
+// request when streamsEnd closes, so Shutdown ends the streams but still drains the ordinary requests (ADR 0019
+// Amendment 2026-12-01, point 4). The proxy flushes a text/event-stream response at once.
+func streaming(streamsEnd <-chan struct{}, logger *slog.Logger, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writer := &boundedWriter{ResponseWriter: w, controller: http.NewResponseController(w)}
+		if err := writer.extendDeadline(); err != nil {
+			logger.ErrorContext(r.Context(), "set write deadline failed", "error", err.Error())
+			httpapi.WriteError(r.Context(), w, http.StatusInternalServerError, httpapi.CodeInternalError)
+			return
+		}
+		ctx, cancel := context.WithCancel(r.Context())
+		defer cancel()
+		go func() {
+			select {
+			case <-streamsEnd:
+				cancel()
+			case <-ctx.Done():
+			}
+		}()
+		next.ServeHTTP(writer, r.WithContext(ctx))
+	})
+}
+
+// boundedWriter gives each write its own deadline. Unwrap lets the proxy flush through it.
+type boundedWriter struct {
+	http.ResponseWriter
+	controller *http.ResponseController
+}
+
+// extendDeadline moves the write deadline to streamWriteTimeout from now. A writer without deadlines has none to move;
+// only the test recorder is one.
+func (b *boundedWriter) extendDeadline() error {
+	err := b.controller.SetWriteDeadline(time.Now().Add(streamWriteTimeout))
+	if errors.Is(err, http.ErrNotSupported) {
+		return nil
+	}
+	return err
+}
+
+func (b *boundedWriter) Write(p []byte) (int, error) {
+	if err := b.extendDeadline(); err != nil {
+		return 0, err
+	}
+	return b.ResponseWriter.Write(p)
+}
+
+func (b *boundedWriter) Unwrap() http.ResponseWriter {
+	return b.ResponseWriter
 }
 
 // statusRecorder keeps the status code that the handler wrote. Unwrap lets the proxy flush the response.

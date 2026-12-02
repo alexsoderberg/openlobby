@@ -4,6 +4,7 @@ package transport
 import (
 	"context"
 	"errors"
+	"log/slog"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
@@ -29,6 +30,10 @@ type publicHandler struct {
 	goals *application.Goals
 	// avatars are people's pictures (ADR 0018).
 	avatars *application.Avatars
+	// live opens the live update streams (ADR 0019).
+	live liveSubscriber
+	// logger records the end of a cut stream (ADR 0019).
+	logger *slog.Logger
 }
 
 var _ publicapi.StrictServerInterface = publicHandler{}

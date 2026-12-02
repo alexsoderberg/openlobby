@@ -17,6 +17,8 @@ const (
 	insertMemberSQL     = `INSERT INTO group_members (group_id, user_id, role, joined_at) VALUES ($1, $2, $3, $4)`
 	selectGroupSQL      = `SELECT id, name FROM groups WHERE id = $1`
 	selectMembershipSQL = `SELECT user_id, role FROM group_members WHERE group_id = $1 AND user_id = $2`
+	// Served by the primary key (group_id, user_id) (ADR 0019 Amendment 2026-12-01, point 3).
+	selectMemberIDsSQL = `SELECT user_id FROM group_members WHERE group_id = $1`
 	// The tie-break on user_id keeps the order stable when two members joined at the same time.
 	selectMembersSQL = `SELECT user_id, role FROM group_members WHERE group_id = $1 ORDER BY joined_at, user_id`
 	// The viewer's rows come from group_members_user_id_idx, the owner's from the primary key (group_id, user_id) (ADR 0018 point 3).
@@ -84,6 +86,18 @@ func (r groupRepo) SharesGroup(ctx context.Context, userID, otherUserID string) 
 func (r groupRepo) Membership(ctx context.Context, groupID, userID string) (domain.Member, bool, error) {
 	member, found, err := membership(ctx, r.s.db, groupID, userID)
 	return member, found, translate(err)
+}
+
+// GroupMemberIDs returns the user IDs of the group's members, in no order. An unknown group has none.
+func (r groupRepo) GroupMemberIDs(ctx context.Context, groupID string) ([]string, error) {
+	var ids []string
+	err := eachRow(ctx, r.s.db, func(rows *sql.Rows) error {
+		var id string
+		err := rows.Scan(&id)
+		ids = append(ids, id)
+		return err
+	}, selectMemberIDsSQL, groupID)
+	return ids, translate(err)
 }
 
 // rowQuerier is implemented by the connection pool and by a transaction, so one query serves both.

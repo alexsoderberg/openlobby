@@ -56,16 +56,17 @@ type upstreamTimeouts struct {
 	responseHeader time.Duration
 }
 
-// NewRouter returns the gateway's handler: the access log and the correlation ID around the route table.
-func NewRouter(sessions application.SessionValidator, upstreams Upstreams, logger *slog.Logger) http.Handler {
-	return buildRouter(sessions, upstreams, logger, upstreamTimeouts{dial: dialTimeout, responseHeader: responseHeaderTimeout})
+// NewRouter returns the gateway's handler: the access log and the correlation ID around the route table. When
+// streamsEnd closes, the open streams end, so a shutdown does not wait for them (ADR 0019 Amendment 2026-12-01, point 4).
+func NewRouter(sessions application.SessionValidator, upstreams Upstreams, logger *slog.Logger, streamsEnd <-chan struct{}) http.Handler {
+	return buildRouter(sessions, upstreams, logger, upstreamTimeouts{dial: dialTimeout, responseHeader: responseHeaderTimeout}, streamsEnd)
 }
 
-func buildRouter(sessions application.SessionValidator, upstreams Upstreams, logger *slog.Logger, timeouts upstreamTimeouts) http.Handler {
+func buildRouter(sessions application.SessionValidator, upstreams Upstreams, logger *slog.Logger, timeouts upstreamTimeouts, streamsEnd <-chan struct{}) http.Handler {
 	proxies := newProxies(upstreams, timeouts, logger)
 	mux := http.NewServeMux()
 	health.Register(mux, func(context.Context) error { return nil })
-	registerRoutes(mux, routes, proxies, sessions, logger)
+	registerRoutes(mux, routes, proxies, routeRules{sessions: sessions, logger: logger, streamsEnd: streamsEnd})
 	mux.HandleFunc("/api", notFound)
 	mux.HandleFunc("/api/", notFound)
 	mux.HandleFunc("/internal/", notFound)
@@ -125,6 +126,8 @@ type route struct {
 	session bool
 	// loginRoute means that a failure to reach the upstream redirects to the login error page (ADR 0002 review 5).
 	loginRoute bool
+	// stream means a long response: no write deadline, and it ends when the gateway shuts down (ADR 0019 point 9).
+	stream bool
 }
 
 // routes lists every route of the public contracts (ADR 0002, amendment REQ-0001 calendar item 1).
@@ -173,15 +176,16 @@ var routes = []route{
 	{method: http.MethodPut, path: "/api/users/me/games/{gameId}/goals/{itemId}", upstream: calendarUpstream, session: true},
 	{method: http.MethodDelete, path: "/api/users/me/games/{gameId}/goals/{itemId}", upstream: calendarUpstream, session: true},
 	{method: http.MethodGet, path: "/api/users/{userId}/avatar", upstream: calendarUpstream, session: true},
+	{method: http.MethodGet, path: "/api/live-updates", upstream: calendarUpstream, session: true, stream: true},
 	// Every other path is the frontend, for any method (static files).
 	{path: "/", upstream: frontendUpstream},
 }
 
 // registerRoutes adds each route to the mux. A known path with another method gets a JSON 405 (ADR 0002 review 2).
-func registerRoutes(mux *http.ServeMux, table []route, proxies proxies, sessions application.SessionValidator, logger *slog.Logger) {
+func registerRoutes(mux *http.ServeMux, table []route, proxies proxies, rules routeRules) {
 	allowed := map[string][]string{}
 	for _, rt := range table {
-		handler := routeHandler(sessions, logger, rt, proxies[rt.upstream])
+		handler := rules.handler(rt, proxies[rt.upstream])
 		if rt.method == "" {
 			mux.Handle(rt.path, handler)
 			continue
@@ -194,11 +198,21 @@ func registerRoutes(mux *http.ServeMux, table []route, proxies proxies, sessions
 	}
 }
 
-// routeHandler wraps the proxy with the route's rules. The route travels in the context for the error handler.
-func routeHandler(sessions application.SessionValidator, logger *slog.Logger, rt route, proxy http.Handler) http.Handler {
+// routeRules holds what the route flags need: the session check and the end of the streams.
+type routeRules struct {
+	sessions   application.SessionValidator
+	logger     *slog.Logger
+	streamsEnd <-chan struct{}
+}
+
+// handler wraps the proxy with the route's rules. The route travels in the context for the error handler.
+func (rules routeRules) handler(rt route, proxy http.Handler) http.Handler {
 	handler := proxy
+	if rt.stream {
+		handler = streaming(rules.streamsEnd, rules.logger, handler)
+	}
 	if rt.session {
-		handler = requireSession(sessions, logger, handler)
+		handler = requireSession(rules.sessions, rules.logger, handler)
 	}
 	return withRoute(rt, handler)
 }

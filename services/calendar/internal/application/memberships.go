@@ -10,18 +10,20 @@ import (
 
 // Memberships holds the use cases about a user's membership of a group.
 type Memberships struct {
-	locker MembershipLocker
-	clock  Clock
+	locker   MembershipLocker
+	clock    Clock
+	notifier GroupChangeNotifier
 }
 
 // NewMemberships returns the membership use cases with their ports.
-func NewMemberships(locker MembershipLocker, clock Clock) *Memberships {
-	return &Memberships{locker: locker, clock: clock}
+func NewMemberships(locker MembershipLocker, clock Clock, notifier GroupChangeNotifier) *Memberships {
+	return &Memberships{locker: locker, clock: clock, notifier: notifier}
 }
 
 // Leave removes the caller from the group in one transaction under the group lock (ADR 0004 rule 5, REQ-0006). A
 // non-member gets domain.ErrGroupNotFound and a creator of upcoming lobbies domain.ErrOwnUpcomingLobbiesExist; both
-// change nothing.
+// change nothing. After the commit the group is signalled, because the leaver's player rows left its lobbies (ADR 0019
+// Amendment 2026-12-01, point 2).
 func (m *Memberships) Leave(ctx context.Context, groupID, callerID string) error {
 	err := m.locker.WithLockedGroup(ctx, groupID, func(tx MembershipTx) error {
 		return m.leaveLocked(ctx, tx, groupID, callerID)
@@ -29,6 +31,7 @@ func (m *Memberships) Leave(ctx context.Context, groupID, callerID string) error
 	if err != nil {
 		return fmt.Errorf("leave group: %w", err)
 	}
+	m.notifier.GroupChanged(ctx, groupID)
 	return nil
 }
 

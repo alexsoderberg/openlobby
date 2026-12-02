@@ -1,9 +1,12 @@
 package transport
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -12,8 +15,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
+	"openlobby/pkg/httpapi"
 	"openlobby/pkg/logging"
 	"openlobby/pkg/requestid"
 	"openlobby/services/gateway/internal/application"
@@ -176,7 +181,7 @@ func receive[T any](t *testing.T, ch <-chan T) T {
 // newRouter builds the router and a log buffer that receives every log line.
 func newRouter(sessions application.SessionValidator, ups Upstreams) (http.Handler, *bytes.Buffer) {
 	logs := &bytes.Buffer{}
-	return NewRouter(sessions, ups, logging.New(logs)), logs
+	return NewRouter(sessions, ups, logging.New(logs), nil), logs
 }
 
 func cookieHeader(token string) http.Header {
@@ -584,7 +589,7 @@ func assertPublicRoute(t *testing.T, rt route, method, target string) {
 func TestResponseHeaderTimeoutGives500(t *testing.T) {
 	s := newStubs(t)
 	s.urls.Calendar = stalledURL(t)
-	handler := buildRouter(validSessions(), s.urls, logging.New(io.Discard), shortTimeouts())
+	handler := buildRouter(validSessions(), s.urls, logging.New(io.Discard), shortTimeouts(), nil)
 	assertError(t, send(handler, http.MethodGet, "/api/groups", cookieHeader(goodToken)), http.StatusInternalServerError, "internal_error")
 }
 
@@ -647,17 +652,17 @@ func TestErrorAnswersHaveOneRequestID(t *testing.T) {
 		{"upstream down gives 503", http.MethodGet, "/api/groups", cookieHeader(goodToken), func(t *testing.T) http.Handler {
 			s := newStubs(t)
 			s.urls.Calendar = closedURL(t)
-			return NewRouter(validSessions(), s.urls, logging.New(io.Discard))
+			return NewRouter(validSessions(), s.urls, logging.New(io.Discard), nil)
 		}},
 		{"upstream timeout gives 500", http.MethodGet, "/api/groups", cookieHeader(goodToken), func(t *testing.T) http.Handler {
 			s := newStubs(t)
 			s.urls.Calendar = stalledURL(t)
-			return buildRouter(validSessions(), s.urls, logging.New(io.Discard), shortTimeouts())
+			return buildRouter(validSessions(), s.urls, logging.New(io.Discard), shortTimeouts(), nil)
 		}},
 		{"login redirect", http.MethodGet, "/api/auth/login", http.Header{}, func(t *testing.T) http.Handler {
 			s := newStubs(t)
 			s.urls.Auth = closedURL(t)
-			return NewRouter(validSessions(), s.urls, logging.New(io.Discard))
+			return NewRouter(validSessions(), s.urls, logging.New(io.Discard), nil)
 		}},
 	}
 	for _, test := range tests {
@@ -690,5 +695,256 @@ func TestGameImageUploadAndVersionReachCalendar(t *testing.T) {
 	send(handler, http.MethodGet, "/api/games/ga1/images/logo?v=abc", cookieHeader(goodToken))
 	if got := s.calendar.last(t).query; got != "v=abc" {
 		t.Fatalf("calendar got query %q, want v=abc", got)
+	}
+}
+
+const (
+	liveKeepAlive = ": keep-alive\n\n"
+	liveSignal    = "event: groupChanged\ndata: 3f1c0c2e-0000-4000-8000-000000000000\n\n"
+	// liveWriteTimeout stands in for the gateway's WriteTimeout, which the stream route clears.
+	liveWriteTimeout = 50 * time.Millisecond
+)
+
+// liveCalendar answers like calendar: the live route sends a heartbeat, waits past the gateway's write timeout, sends
+// a signal and then holds the stream until the request ends. /api/groups tells that it started and answers once
+// release closes. ended closes when the live handler returns.
+func liveCalendar(t *testing.T, release <-chan struct{}) (target *url.URL, started, ended <-chan struct{}) {
+	t.Helper()
+	startedCh, endedCh := make(chan struct{}, 1), make(chan struct{})
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/live-updates", func(w http.ResponseWriter, r *http.Request) {
+		defer close(endedCh)
+		w.Header().Set("Content-Type", "text/event-stream")
+		for _, line := range []string{liveKeepAlive, liveSignal} {
+			if _, err := io.WriteString(w, line); err != nil {
+				return
+			}
+			if err := http.NewResponseController(w).Flush(); err != nil {
+				return
+			}
+			time.Sleep(4 * liveWriteTimeout)
+		}
+		<-r.Context().Done()
+	})
+	mux.HandleFunc("GET /api/groups", func(w http.ResponseWriter, _ *http.Request) {
+		startedCh <- struct{}{}
+		<-release
+		if _, err := io.WriteString(w, "done"); err != nil {
+			t.Errorf("write ordinary answer: %v", err)
+		}
+	})
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	target, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return target, startedCh, endedCh
+}
+
+// liveGateway runs the router as a real server with a short WriteTimeout and the shutdown hook of main.go.
+func liveGateway(t *testing.T, calendar *url.URL, logs io.Writer) *httptest.Server {
+	t.Helper()
+	s := newStubs(t)
+	s.urls.Calendar = calendar
+	streamsEnd := make(chan struct{})
+	server := httptest.NewUnstartedServer(NewRouter(validSessions(), s.urls, logging.New(logs), streamsEnd))
+	server.Config.WriteTimeout = liveWriteTimeout
+	server.Config.RegisterOnShutdown(func() { close(streamsEnd) })
+	server.Start()
+	t.Cleanup(server.Close)
+	return server
+}
+
+func get(t *testing.T, server *httptest.Server, path string) (*http.Response, error) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	t.Cleanup(cancel)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Cookie", "ol_session="+goodToken)
+	return server.Client().Do(request)
+}
+
+func readLiveEvent(t *testing.T, reader *bufio.Reader) string {
+	t.Helper()
+	event := ""
+	for line := ""; line != "\n"; event += line {
+		var err error
+		if line, err = reader.ReadString('\n'); err != nil {
+			t.Fatalf("read event %q: %v", event, err)
+		}
+	}
+	return event
+}
+
+// The proxy passes each event on at once, after the gateway's WriteTimeout, while the upstream still streams.
+func TestLiveUpdatesDeliversSignalBeforeUpstreamEnds(t *testing.T) {
+	release := make(chan struct{})
+	calendar, _, ended := liveCalendar(t, release)
+	t.Cleanup(func() { close(release) })
+
+	response, err := get(t, liveGateway(t, calendar, io.Discard), "/api/live-updates")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := response.Body.Close(); err != nil {
+			t.Errorf("close stream: %v", err)
+		}
+	}()
+	reader := bufio.NewReader(response.Body)
+
+	if first, signal := readLiveEvent(t, reader), readLiveEvent(t, reader); first != liveKeepAlive || signal != liveSignal {
+		t.Fatalf("events %q, %q; want the heartbeat and the signal", first, signal)
+	}
+	select {
+	case <-ended:
+		t.Fatal("the upstream ended before the signal was read")
+	default:
+	}
+}
+
+// Shutdown cancels the streams only, so it returns while an ordinary request still completes.
+func TestShutdownEndsStreamsAndDrainsOrdinaryRequests(t *testing.T) {
+	release := make(chan struct{})
+	calendar, started, _ := liveCalendar(t, release)
+	var logs bytes.Buffer
+	gateway := liveGateway(t, calendar, &logs)
+	stream, err := get(t, gateway, "/api/live-updates")
+	if err != nil {
+		t.Fatal(err)
+	}
+	streamReader := bufio.NewReader(stream.Body)
+	readLiveEvent(t, streamReader)
+	ordinary := make(chan string, 1)
+	go func() {
+		response, err := get(t, gateway, "/api/groups")
+		if err != nil {
+			ordinary <- err.Error()
+			return
+		}
+		body, err := io.ReadAll(response.Body)
+		ordinary <- fmt.Sprint(response.StatusCode, " ", string(body), " ", err, " ", response.Body.Close())
+	}()
+	receive(t, started)
+
+	shutdown := make(chan error, 1)
+	go func() { shutdown <- gateway.Config.Shutdown(context.Background()) }()
+	streamEnded := make(chan error, 1)
+	go func() { _, err := io.ReadAll(streamReader); streamEnded <- err }()
+	// The proxy aborts the cut stream, so the client sees an unexpected EOF; what counts is that it ended.
+	if err := receive(t, streamEnded); err != nil {
+		t.Logf("stream ended with %v", err)
+	}
+	close(release)
+
+	if got := receive(t, ordinary); got != "200 done <nil> <nil>" {
+		t.Fatalf("ordinary request: %s, want 200 done", got)
+	}
+	if err := receive(t, shutdown); err != nil {
+		t.Fatalf("shutdown: %v", err)
+	}
+	if !strings.Contains(logs.String(), `"path":"/api/live-updates"`) {
+		t.Fatalf("no access log line for the ended stream:\n%s", logs.String())
+	}
+}
+
+// deadlineRecorder records the write deadlines set through http.ResponseController, or refuses them with err.
+type deadlineRecorder struct {
+	*httptest.ResponseRecorder
+	deadlines []time.Time
+	err       error
+}
+
+func (d *deadlineRecorder) SetWriteDeadline(deadline time.Time) error {
+	d.deadlines = append(d.deadlines, deadline)
+	return d.err
+}
+
+func streamWithBody(reached *bool) http.Handler {
+	return streaming(nil, logging.New(io.Discard), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		*reached = true
+		if _, err := io.WriteString(w, liveKeepAlive); err != nil {
+			panic(err)
+		}
+	}))
+}
+
+func TestStreamingDeadlineFailureGives500(t *testing.T) {
+	reached := false
+	w := &deadlineRecorder{ResponseRecorder: httptest.NewRecorder(), err: errors.New("connection closed")}
+
+	requestid.Middleware(streamWithBody(&reached)).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/live-updates", nil))
+
+	assertError(t, w.ResponseRecorder, http.StatusInternalServerError, httpapi.CodeInternalError)
+	if reached {
+		t.Fatal("the upstream was called after the deadline failed")
+	}
+}
+
+// Only a test recorder has no deadlines; the stream passes on without one.
+func TestStreamingWithoutDeadlinesPassesOn(t *testing.T) {
+	reached := false
+	recorder := httptest.NewRecorder()
+
+	streamWithBody(&reached).ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/live-updates", nil))
+
+	if !reached || recorder.Body.String() != liveKeepAlive {
+		t.Fatalf("reached %v, body %q; want the stream passed on", reached, recorder.Body.String())
+	}
+}
+
+// Each write gets its own deadline, so a browser that stops reading ends its stream within streamWriteTimeout.
+func TestStreamWritesGetTheirOwnDeadline(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := &deadlineRecorder{ResponseRecorder: httptest.NewRecorder()}
+		var writes []time.Time
+		handler := streaming(nil, logging.New(io.Discard), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			for range 2 {
+				time.Sleep(time.Hour)
+				writes = append(writes, time.Now())
+				if _, err := io.WriteString(w, liveKeepAlive); err != nil {
+					panic(err)
+				}
+			}
+		}))
+
+		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/live-updates", nil))
+
+		if len(w.deadlines) != 3 || !w.deadlines[1].Equal(writes[0].Add(streamWriteTimeout)) || !w.deadlines[2].Equal(writes[1].Add(streamWriteTimeout)) {
+			t.Fatalf("deadlines %v for writes at %v, want one per write, %v after it", w.deadlines, writes, streamWriteTimeout)
+		}
+	})
+}
+
+// A panic is passed on after its line: an aborted stream keeps its status, any other panic is logged as 500.
+func TestAccessLogOnPanic(t *testing.T) {
+	tests := []struct {
+		name       string
+		panicValue any
+		wantStatus string
+	}{
+		{"aborted stream", http.ErrAbortHandler, `"status":200`},
+		{"failure", "boom", `"status":500`},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			handler := accessLog(logging.New(&logs), http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+				panic(test.panicValue)
+			}))
+			defer func() {
+				if got := recover(); got != test.panicValue {
+					t.Errorf("panic %v, want %v passed on", got, test.panicValue)
+				}
+				if !strings.Contains(logs.String(), test.wantStatus) {
+					t.Errorf("log %q lacks %s", logs.String(), test.wantStatus)
+				}
+			}()
+			handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/live-updates", nil))
+		})
 	}
 }

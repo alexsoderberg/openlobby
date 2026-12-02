@@ -56,7 +56,11 @@ func newLeaveStore(members ...domain.Member) *leaveStore {
 }
 
 func leave(store *leaveStore, callerID string) error {
-	return application.NewMemberships(store, fixedClock{at: now}).Leave(context.Background(), fridayID, callerID)
+	return leaveSignalled(store, callerID, &recordingNotifier{})
+}
+
+func leaveSignalled(store *leaveStore, callerID string, notifier *recordingNotifier) error {
+	return application.NewMemberships(store, fixedClock{at: now}, notifier).Leave(context.Background(), fridayID, callerID)
 }
 
 func TestLeaveRemovesTheMemberAndKeepsRolesWhenAnotherAdminRemains(t *testing.T) {
@@ -140,7 +144,7 @@ func TestLeaveRefusesWithoutChanges(t *testing.T) {
 func TestLeaveOfAnUnknownGroupIsGroupNotFound(t *testing.T) {
 	store := newLeaveStore()
 
-	err := application.NewMemberships(store, fixedClock{at: now}).Leave(context.Background(), missingID, aliceID)
+	err := application.NewMemberships(store, fixedClock{at: now}, &recordingNotifier{}).Leave(context.Background(), missingID, aliceID)
 
 	if !errors.Is(err, domain.ErrGroupNotFound) {
 		t.Fatalf("error %v, want ErrGroupNotFound", err)
@@ -148,7 +152,7 @@ func TestLeaveOfAnUnknownGroupIsGroupNotFound(t *testing.T) {
 }
 
 func makeAdmin(store *leaveStore, callerID, targetID string) error {
-	return application.NewMemberships(store, fixedClock{at: now}).MakeAdmin(context.Background(), fridayID, callerID, targetID)
+	return application.NewMemberships(store, fixedClock{at: now}, &recordingNotifier{}).MakeAdmin(context.Background(), fridayID, callerID, targetID)
 }
 
 func TestMakeAdminPromotesAMemberAndLeavesAnAdminAlone(t *testing.T) {
@@ -194,5 +198,45 @@ func TestMakeAdminRefusesWithoutChanges(t *testing.T) {
 				t.Fatalf("error %v, new admin %q; want %v and no change", err, store.madeAdmin, tc.want)
 			}
 		})
+	}
+}
+
+// The leaver's player rows leave the group's lobbies, so a committed leave signals the group once; a refused one does
+// not (ADR 0019 Amendment 2026-12-01, point 2).
+func TestLeaveSignalsOnlyOnSuccess(t *testing.T) {
+	tests := []struct {
+		name     string
+		caller   string
+		hasLobby bool
+		want     []string
+	}{
+		{name: "member leaves", caller: bobID, want: []string{fridayID}},
+		{name: "non-member", caller: strangerID},
+		{name: "creator of upcoming lobbies", caller: bobID, hasLobby: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			store := newLeaveStore(domain.Member{UserID: aliceID, Role: domain.RoleAdmin}, domain.Member{UserID: bobID, Role: domain.RoleMember})
+			store.hasLobby = tc.hasLobby
+			notifier := &recordingNotifier{}
+
+			err := leaveSignalled(store, tc.caller, notifier)
+
+			if (err == nil) != (tc.want != nil) || !slices.Equal(notifier.groups, tc.want) {
+				t.Fatalf("error %v, signals %v; want signals %v", err, notifier.groups, tc.want)
+			}
+		})
+	}
+}
+
+func TestMakeAdminSendsNothing(t *testing.T) {
+	store := newLeaveStore(domain.Member{UserID: aliceID, Role: domain.RoleAdmin}, domain.Member{UserID: bobID, Role: domain.RoleMember})
+	notifier := &recordingNotifier{}
+
+	if err := application.NewMemberships(store, fixedClock{at: now}, notifier).MakeAdmin(context.Background(), fridayID, aliceID, bobID); err != nil {
+		t.Fatal(err)
+	}
+	if len(notifier.groups) != 0 {
+		t.Fatalf("signals %v after making an admin, want none", notifier.groups)
 	}
 }

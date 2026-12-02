@@ -659,6 +659,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/live-updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream the live update signals
+         * @description A server-sent event stream (REQ-0017, ADR 0019). It carries a signal, never data: after a lobby of one of the caller's groups changed, the event `groupChanged` with the group's ID as its data. The client then loads that group's data with the other endpoints. Membership is checked at each change, so a person who is not a member of the group, or has left it, gets nothing.
+         *     A comment line `: keep-alive` is sent when the stream opens, so the headers pass every proxy at once, and then every 25 seconds. The server ends the stream after about 10 minutes, when it shuts down, and when the client reads too slowly; the client then opens it again and loads its data once. The session is checked when the stream opens only.
+         */
+        get: operations["streamLiveUpdates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3049,6 +3070,41 @@ export interface operations {
             };
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    streamLiveUpdates: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation ID (ADR 0001). A valid value is kept and passed on. A missing or invalid value is replaced by a new one. The response always contains `X-Request-Id`. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description The stream. Example:
+             *     ```
+             *     event: groupChanged
+             *     data: 3f1c0c2e-0000-4000-8000-000000000000
+             *
+             *     : keep-alive
+             *     ```
+             */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            500: components["responses"]["InternalError"];
         };
     };
 }

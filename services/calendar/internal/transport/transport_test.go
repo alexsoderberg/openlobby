@@ -186,6 +186,10 @@ func fridayDirectory() *fakeDirectory {
 }
 
 func newRouter(store *memoryGroups, directory *fakeDirectory) http.Handler {
+	return newRouterWithLive(store, directory, newFakeLive())
+}
+
+func newRouterWithLive(store *memoryGroups, directory *fakeDirectory, live *fakeLive) http.Handler {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	ready := func(context.Context) error { return store.err }
 	groups := application.NewGroups(store, store, store, store, directory, fixedClock{})
@@ -194,7 +198,7 @@ func newRouter(store *memoryGroups, directory *fakeDirectory) http.Handler {
 	items := application.NewItems(memoryDrops{store}, memoryCatalog{store}, logger)
 	lobbies := application.NewLobbies(memoryLobbyRepo{store}, store, store, directory, items, fixedClock{})
 	gameImages := application.NewGameImages(memoryImages{store}, logger)
-	return transport.NewRouter(groups, invites, games, gameImages, lobbies, application.NewMemberships(memoryMemberships{store}, fixedClock{}), application.NewPreferredGameRoles(memoryChoices{store}, store), items, application.NewGoals(memoryGoals{store}, items), application.NewAvatars(store, directory), ready, logger)
+	return transport.NewRouter(groups, invites, games, gameImages, lobbies, application.NewMemberships(memoryMemberships{store}, fixedClock{}, noSignals{}), application.NewPreferredGameRoles(memoryChoices{store}, store), items, application.NewGoals(memoryGoals{store}, items), application.NewAvatars(store, directory), live, ready, logger)
 }
 
 func call(router http.Handler, method, target string, headers map[string]string, body string) *httptest.ResponseRecorder {

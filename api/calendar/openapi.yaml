@@ -39,6 +39,8 @@ tags:
     description: The items a person wants from a game, one set for all groups (REQ-0030, ADR 0029).
   - name: Users
     description: A person's picture, served to the people who share a group with them (REQ-0016, ADR 0018).
+  - name: Live updates
+    description: The signal that a group's lobbies changed (REQ-0017, ADR 0019).
 security:
   - sessionCookie: []
 paths:
@@ -1611,6 +1613,40 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/live-updates:
+    get:
+      operationId: streamLiveUpdates
+      tags: [Live updates]
+      summary: Stream the live update signals
+      description: |
+        A server-sent event stream (REQ-0017, ADR 0019). It carries a signal, never data: after a lobby of one of the caller's groups changed, the event `groupChanged` with the group's ID as its data. The client then loads that group's data with the other endpoints. Membership is checked at each change, so a person who is not a member of the group, or has left it, gets nothing.
+        A comment line `: keep-alive` is sent when the stream opens, so the headers pass every proxy at once, and then every 25 seconds. The server ends the stream after about 10 minutes, when it shuts down, and when the client reads too slowly; the client then opens it again and loads its data once. The session is checked when the stream opens only.
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: |
+            The stream. Example:
+            ```
+            event: groupChanged
+            data: 3f1c0c2e-0000-4000-8000-000000000000
+
+            : keep-alive
+            ```
+          headers:
+            Cache-Control:
+              description: Always `no-store`.
+              schema:
+                type: string
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '500':
+          $ref: '#/components/responses/InternalError'
 
 components:
   securitySchemes:

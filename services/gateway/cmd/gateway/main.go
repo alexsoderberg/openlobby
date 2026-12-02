@@ -113,12 +113,14 @@ func serve(logger *slog.Logger) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
-	handler := transport.NewRouter(sessions, cfg.upstreams, logger)
-	return listen(ctx, logger, cfg.httpAddr, handler)
+	streamsEnd := make(chan struct{})
+	handler := transport.NewRouter(sessions, cfg.upstreams, logger, streamsEnd)
+	return listen(ctx, logger, cfg.httpAddr, handler, func() { close(streamsEnd) })
 }
 
 // listen serves until the context is cancelled (SIGTERM), then stops accepting calls and finishes the open ones.
-func listen(ctx context.Context, logger *slog.Logger, addr string, handler http.Handler) error {
+// endStreams runs when the shutdown starts, so the live update streams end instead of holding it up (ADR 0019).
+func listen(ctx context.Context, logger *slog.Logger, addr string, handler http.Handler, endStreams func()) error {
 	server := &http.Server{
 		Addr:              addr,
 		Handler:           handler,
@@ -126,6 +128,7 @@ func listen(ctx context.Context, logger *slog.Logger, addr string, handler http.
 		WriteTimeout:      writeTimeout,
 		IdleTimeout:       idleTimeout,
 	}
+	server.RegisterOnShutdown(endStreams)
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- server.ListenAndServe() }()
 	logger.InfoContext(ctx, "gateway listening", "addr", addr)
