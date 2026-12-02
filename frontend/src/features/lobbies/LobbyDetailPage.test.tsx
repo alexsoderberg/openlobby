@@ -632,7 +632,7 @@ describe("page header and facts (REQ-0029 item 6)", () => {
 
     const me = (await screen.findByText("Maja Lind")).closest("li")!;
     expect(within(me).getByText(en.lobbyPlayerYou)).toBeTruthy();
-    // global.css fills `.player-row--me > .initials-icon` with signal (orangeRule.test.ts checks the rule).
+    // global.css fills `.player-row--me > .initials-icon` with signal (signalRule.test.ts checks the rule).
     expect(me.className).toContain("player-row--me");
     expect(me.querySelector(":scope > .initials-icon")).not.toBeNull();
     const other = screen.getByText("Kim Berg").closest("li")!;
@@ -658,7 +658,7 @@ describe("page header and facts (REQ-0029 item 6)", () => {
 
     const me = (await screen.findByText("Maja Lind")).closest("li")!;
     const myAvatar = me.querySelector(":scope > .initials-icon")!;
-    // global.css rings `.player-row--me > .initials-icon[data-shows="picture"]` with signal (orangeRule.test.ts).
+    // global.css rings `.player-row--me > .initials-icon[data-shows="picture"]` with signal (signalRule.test.ts).
     expect(myAvatar.getAttribute("data-shows")).toBe("picture");
     expect(myAvatar.querySelector("img")?.getAttribute("src")).toBe(
       `/api/users/${testUser.userId}/avatar`,

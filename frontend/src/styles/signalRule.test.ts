@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { cssRules } from "../test/cssTokens";
 
-// The Orange rule (ADR 0028 section 16.4): --color-signal is used for a closed list of things and nothing else.
+// The Signal rule (ADR 0028 section 16.4): --color-signal is used for a closed list of things and nothing else.
 const SIGNAL = /var\(--color-signal\)/;
 const AS_COLOUR = /(^|[;\s])color:\s*var\(--color-signal\)/;
 
@@ -42,7 +42,7 @@ const uiSources = readdirSync(uiDir)
   .filter((file) => file.endsWith(".tsx") && !file.includes(".test."))
   .map((file) => [file, readFileSync(join(uiDir, file), "utf8")] as const);
 
-describe("Orange rule", () => {
+describe("Signal rule", () => {
   it("uses signal in global.css only in the rules of the list", () => {
     const users = cssRules
       .filter(({ body }) => SIGNAL.test(body))
