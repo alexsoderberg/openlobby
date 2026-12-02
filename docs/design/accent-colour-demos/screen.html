@@ -1,0 +1,187 @@
+<!-- Reference mockup for the accent colour choice, not app code. One screen of the app, drawn with the real
+     global.css and the class names of the components. The query sets the view and the signal colour:
+     screen.html?view=home|lobby&signal=c6f03a&on=161412 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenLobby accent demo screen</title>
+<link rel="stylesheet" href="../../../frontend/src/styles/global.css">
+<style>
+/* global.css loads its fonts from the app's /fonts; here they come from the repository. */
+@font-face { font-family: "Big Shoulders Display"; src: url("../../../frontend/public/fonts/big-shoulders-display-latin-800-normal.woff2") format("woff2"); font-weight: 800; }
+@font-face { font-family: "Big Shoulders Display"; src: url("../../../frontend/public/fonts/big-shoulders-display-latin-900-normal.woff2") format("woff2"); font-weight: 900; }
+@font-face { font-family: "Archivo"; src: url("../../../frontend/public/fonts/archivo-latin-400-normal.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Archivo"; src: url("../../../frontend/public/fonts/archivo-latin-600-normal.woff2") format("woff2"); font-weight: 600; }
+@font-face { font-family: "Archivo"; src: url("../../../frontend/public/fonts/archivo-latin-700-normal.woff2") format("woff2"); font-weight: 700; }
+/* The Tailwind utilities of ui/Button.tsx and ui/GameRoleName.tsx, written out: the build makes them, a static page cannot. */
+[data-slot="button"] { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--size-button); padding: 0 var(--space-3); border-width: 1px; border-radius: var(--radius); }
+@media (width < 47.5rem) { [data-slot="button"] { min-height: var(--size-tap); } }
+[data-variant="primary"] { border-color: var(--color-signal); background: var(--color-signal); color: var(--color-on-signal); }
+[data-variant="secondary"] { border-color: var(--color-control-line); background: var(--color-surface); color: var(--color-text); }
+[data-slot="game-role-name"] { display: inline-flex; align-items: center; gap: var(--space-1); }
+svg.i { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.nav-icon { width: 1.4rem; height: 1.4rem; }
+body:not([data-view="home"]) .view-home, body:not([data-view="lobby"]) .view-lobby { display: none; }
+</style>
+</head>
+<body data-view="home">
+<!-- Lucide paths, as ui/Icon.tsx draws them. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="groups" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="you" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+  <symbol id="full" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+  <symbol id="cross" viewBox="0 0 24 24"><path d="M4 9a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h4a1 1 0 0 1 1 1v4a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-4a1 1 0 0 1 1-1h4a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2h-4a1 1 0 0 1-1-1V4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4a1 1 0 0 1-1 1z"/></symbol>
+  <symbol id="dagger" viewBox="0 0 24 24"><path d="m11 19-6-6"/><path d="m5 21-2-2"/><path d="m8 16-4 4"/><path d="M9.5 17.5 21 9V3h-6L6.5 14.5"/></symbol>
+  <symbol id="join" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></symbol>
+  <symbol id="leave" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 11h-6"/></symbol>
+  <symbol id="edit" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+</svg>
+
+<div class="shell">
+  <header class="top-bar">
+    <a class="brand" href="#">OpenLobby</a>
+    <nav class="tab-bar" aria-label="Main">
+      <a class="tab view-home" href="#" aria-current="page"><svg class="i nav-icon"><use href="#home"/></svg><span class="tab__label" data-label="Home">Home</span></a>
+      <a class="tab view-lobby" href="#"><svg class="i nav-icon"><use href="#home"/></svg><span class="tab__label" data-label="Home">Home</span></a>
+      <a class="tab view-home" href="#"><svg class="i nav-icon"><use href="#groups"/></svg><span class="tab__label" data-label="Groups">Groups</span></a>
+      <a class="tab view-lobby" href="#" aria-current="page"><svg class="i nav-icon"><use href="#groups"/></svg><span class="tab__label" data-label="Groups">Groups</span></a>
+      <a class="tab" href="#"><svg class="i nav-icon"><use href="#you"/></svg><span class="tab__label" data-label="You">You</span></a>
+    </nav>
+    <a class="top-bar__user" href="#" aria-label="Open your page, Alex"><span class="top-bar__name">Alex</span><span class="initials-icon" data-shows="initials" aria-hidden="true">A</span></a>
+  </header>
+
+  <main id="main" class="shell__main">
+    <div class="view-home">
+      <h1>Home</h1>
+      <section class="next-up-band" aria-label="Next up">
+        <div class="next-up-band__when">
+          <h2 class="next-up-band__eyebrow">Next up, in 1 h 20 min</h2>
+          <p class="next-up-band__time">21:00</p>
+        </div>
+        <div class="next-up-band__lobby">
+          <h3 class="next-up-band__label"><a href="#">Overwatch 2 › Competitive</a></h3>
+          <p class="next-up-band__meta"><span>Wed 2 Dec, 21:00–23:00</span><span>3/5 players</span><span>Night shift</span></p>
+          <ul class="role-slots" role="list" aria-label="Game roles">
+            <li class="badge badge--full"><span data-slot="game-role-name"><svg class="i"><use href="#shield"/></svg>Tank 1/1</span><span class="visually-hidden">, full</span><svg class="i role-slot-check"><use href="#full"/></svg></li>
+            <li class="badge"><span data-slot="game-role-name"><svg class="i"><use href="#dagger"/></svg>Damage 1/2</span></li>
+            <li class="badge"><span data-slot="game-role-name"><svg class="i"><use href="#cross"/></svg>Support 1/2</span></li>
+          </ul>
+        </div>
+        <div class="next-up-band__actions">
+          <button type="button" data-slot="button" data-variant="primary"><svg class="i"><use href="#join"/></svg>Join lobby</button>
+        </div>
+      </section>
+
+      <section class="running-order" aria-labelledby="week">
+        <div class="running-order__head"><h2 id="week">This week</h2></div>
+        <div class="running-order__scroll" role="region" aria-label="Running order, scrolls sideways" tabindex="0">
+          <div class="running-order__week">
+            <div class="running-order__scale" aria-hidden="true"><div class="running-order__hours"><span>00</span><span>02</span><span>04</span><span>06</span><span>08</span><span>10</span><span>12</span><span>14</span><span>16</span><span>18</span><span>20</span><span>22</span></div></div>
+            <div class="days"></div>
+          </div>
+        </div>
+      </section>
+      <ul class="group-legend" aria-label="Groups this week">
+        <li><span class="group-legend__swatch" data-group-color="1"></span>Friday crew</li>
+        <li><span class="group-legend__swatch" data-group-color="2"></span>Car ball</li>
+        <li><span class="group-legend__swatch" data-group-color="4"></span>Drop pod</li>
+        <li><span class="group-legend__swatch" data-group-color="5"></span>Night shift</li>
+        <li><span class="group-legend__swatch" data-group-color="6"></span>Raid team</li>
+        <li><span class="group-legend__swatch" data-mine></span>You are in</li>
+      </ul>
+    </div>
+
+    <div class="view-lobby">
+      <p class="crumb"><a href="#"><svg class="i"><use href="#back"/></svg>Raid team</a></p>
+      <header class="lobby-head">
+        <p class="lobby-head__day">Thursday 3 December</p>
+        <p class="lobby-head__time">20:00–23:00</p>
+        <div class="game-heading"><h1>World of Warcraft › Mythic+ › The Stonevault</h1></div>
+        <p class="lobby-head__spots">3/5 players</p>
+        <ul class="role-slots" role="list" aria-label="Game roles">
+          <li class="badge badge--full"><span data-slot="game-role-name"><svg class="i"><use href="#shield"/></svg>Tank 1/1</span><span class="visually-hidden">, full</span><svg class="i role-slot-check"><use href="#full"/></svg></li>
+          <li class="badge"><span data-slot="game-role-name"><svg class="i"><use href="#cross"/></svg>Healer 0/1</span></li>
+          <li class="badge"><span data-slot="game-role-name"><svg class="i"><use href="#dagger"/></svg>DPS 2/3</span></li>
+        </ul>
+        <div class="form-actions">
+          <button type="button" data-slot="button" data-variant="secondary"><svg class="i"><use href="#edit"/></svg>Change seat</button>
+          <button type="button" data-slot="button" data-variant="secondary"><svg class="i"><use href="#leave"/></svg>Leave lobby</button>
+        </div>
+      </header>
+      <div class="side-layout side-layout--lobby">
+        <section>
+          <h2>Players</h2>
+          <section aria-label="Tank" class="player-group">
+            <h3><span data-slot="game-role-name"><svg class="i"><use href="#shield"/></svg>Tank 1/1</span><span class="visually-hidden">, full</span><svg class="i role-slot-check"><use href="#full"/></svg></h3>
+            <ul class="row-list" role="list">
+              <li class="player-row player-row--me"><span class="initials-icon" data-shows="initials" aria-hidden="true">A</span><span class="player-row__name">Alex</span><span class="badge">You</span></li>
+            </ul>
+          </section>
+          <section aria-label="DPS" class="player-group">
+            <h3><span data-slot="game-role-name"><svg class="i"><use href="#dagger"/></svg>DPS 2/3</span></h3>
+            <ul class="row-list" role="list">
+              <li class="player-row"><span class="initials-icon" data-shows="initials" aria-hidden="true">KN</span><span class="player-row__name">Kim Nord</span></li>
+              <li class="player-row"><span class="initials-icon" data-shows="initials" aria-hidden="true">S</span><span class="player-row__name">Sam</span></li>
+            </ul>
+          </section>
+        </section>
+        <div class="side-column">
+          <section>
+            <h2>Lobby</h2>
+            <dl class="lobby-facts">
+              <div><dt>Game</dt><dd>World of Warcraft</dd></div>
+              <div><dt>Mode</dt><dd>Mythic+</dd></div>
+              <div><dt>Activity</dt><dd>The Stonevault</dd></div>
+              <div><dt>Max players</dt><dd>5</dd></div>
+              <div><dt>Created by</dt><dd><span class="person-line"><span class="initials-icon" aria-hidden="true">KN</span>Kim Nord</span></dd></div>
+            </dl>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+// The query picks the view and the colours; nothing else changes between demos.
+const query = new URLSearchParams(location.search);
+document.body.dataset.view = query.get("view") ?? "home";
+for (const [param, token] of [["signal", "--color-signal"], ["on", "--color-on-signal"]])
+  if (query.get(param)) document.documentElement.style.setProperty(token, "#" + query.get(param));
+
+// The week of Wed 2 Dec 2026 at 19:40, built the way RunningOrderDay renders it. [day, date, past, lobbies];
+// a lobby is [start hour, end hour, lane, group colour, label, group, spots, mine].
+const NOW = 19 + 40 / 60;
+const week = [
+  ["Mon", "30 Nov", true, [[20, 22, 0, 2, "Rocket League › Ranked 3v3", "Car ball", "3/3"]]],
+  ["Tue", "1 Dec", true, [[19, 22.5, 0, 1, "Valorant › Unrated", "Friday crew", "5/5", true]]],
+  ["Wed", "2 Dec, today", false, [[17.5, 19.5, 0, 5, "Deep Rock Galactic › Haunted Cave", "Night shift", "4/4"], [21, 23, 0, 5, "Overwatch 2 › Competitive", "Night shift", "3/5"]], true],
+  ["Thu", "3 Dec", false, [[19, 22, 0, 4, "Helldivers 2 › Operation", "Drop pod", "2/4"], [20, 23, 1, 6, "World of Warcraft › Mythic+", "Raid team", "3/5", true]]],
+  ["Fri", "4 Dec", false, [[20.5, 23.5, 0, 1, "Valorant › Competitive", "Friday crew", "4/5", true]]],
+  ["Sat", "5 Dec", false, []],
+  ["Sun", "6 Dec", false, [[14, 17, 0, 2, "Rocket League › Casual", "Car ball", "2/4"]]],
+];
+const place = ([from, to, lane]) => `--from:${from / 24};--length:${(to - from) / 24};--lane:${lane}`;
+const mine = (lobby) => (lobby[7] ? " data-mine" : "");
+document.querySelector(".days").innerHTML = week.map(([weekday, date, past, lobbies, today]) => {
+  const heading = `<div class="running-order__name"><h3 class="running-order__heading"${today ? ' aria-current="date"' : ""}><span class="running-order__weekday">${weekday}</span> <span class="running-order__date">${date}</span></h3></div>`;
+  const attributes = `role="group" class="running-order__day"${past ? " data-past" : ""}`;
+  if (!lobbies.length) return `<div ${attributes} data-empty>${heading}<p class="running-order__empty">Nothing booked</p></div>`;
+  const lanes = Math.max(...lobbies.map((lobby) => lobby[2])) + 1;
+  const blocks = lobbies.map((l) => `<li class="running-order__block" style="${place(l)}" data-group-color="${l[3]}"${mine(l)}><a href="#"><span class="running-order__start">${String(Math.floor(l[0])).padStart(2, "0")}:${l[0] % 1 ? "30" : "00"}</span><span class="running-order__label">${l[4]}</span><span class="running-order__time"></span><span class="running-order__group">${l[5]}</span><span class="running-order__spots">${l[6]}${l[7] ? '<span class="running-order__you">you</span>' : ""}</span></a></li>`).join("");
+  const bars = lobbies.map((l) => `<span class="running-order__bar" style="${place(l)}" data-group-color="${l[3]}"${mine(l)}></span>`).join("");
+  const now = today ? `<span class="running-order__now" style="--now:${NOW / 24}"></span>` : "";
+  return `<div ${attributes}>${heading}<div class="running-order__track" style="--lanes:${lanes}"><ol class="running-order__lobbies">${blocks}</ol><div class="running-order__bars" aria-hidden="true">${bars}${now}</div></div></div>`;
+}).join("");
+// The opening scroll of RunningOrder: a window that holds the evening's lobbies and the Now line.
+const scroller = document.querySelector(".running-order__scroll");
+const hours = document.querySelector(".running-order__hours");
+scroller.scrollLeft = (hours.offsetWidth * (scroller.clientWidth < 600 ? 16.5 : 8)) / 24;
+</script>
+</body>
+</html>

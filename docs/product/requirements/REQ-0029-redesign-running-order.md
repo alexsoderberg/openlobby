@@ -50,6 +50,32 @@ Related features:
 Open questions:
 - ASSUMPTION (product owner, user may change): Log out keeps its current place and secondary button style and is not placed in a panel of its own. The UI/UX expert's rework did not state this.
 
+## Amendment 2026-12-02 (user decision, binding)
+Status of this amendment: Decided 2026-12-02, not yet built.
+
+DECISION (user, 2026-12-02): the signal colour changes from orange `#ff6a2b` to "Volt" `#c6f03a`. Reason (user): dark with orange evokes the branding of a well-known adult website. The dark Stage theme stays. The demos are `docs/design/accent-colour-demos.html`. The change is:
+1. **Signal colour** (item 1a and every use of it: the Top bar, the primary button, the Now line, the marker of today, the Next up eyebrow and countdown, the active tab, a full role slot, my own avatar): the token `--color-signal` is `#c6f03a`. Its uses are the uses of item 1a, unchanged. The ground, the text colour, the group colours and `--color-on-signal` (`#161412`) stay as they are.
+2. **Naming**: wherever this requirement says signal orange, orange or the Orange rule, read the signal colour and the signal colour rule of item 1a. The glossary and ADR 0028 section 16 are updated by the architect.
+
+Acceptance criteria:
+- Given the design tokens, when I read `--color-signal` in `frontend/src/styles/global.css`, then its value is `#c6f03a`, and the value `#ff6a2b` is not used in any frontend style or component (automated check).
+- Given the signal colour, when I check each place it is used on any screen, then it is one of the uses of item 1a and nothing else, and the rules of item 1a (text only in item 4, never a fill in a Dropdown list, never focus) apply unchanged.
+- Given `--color-on-signal` (`#161412`) on a signal fill, when I measure the contrast, then it is at least 4.5:1. Measured: 13.9:1 (WCAG 2 relative luminance, the method of the demo page).
+- Given the signal colour as text (the Next up eyebrow and countdown) on `--color-surface` (`#201d1a`), when I measure the contrast, then it is at least 4.5:1. Measured: 12.7:1.
+- Given the Now line (signal, 2 px) on `--color-ground` (`#161412`), when I measure the contrast, then it is at least 3:1. Measured: 13.9:1.
+- Given the group colours, when I check them, then none equals `#c6f03a`, and the existing palette test of item 1 still passes.
+- Given the token test (`styles/tokens.test.ts`), when it runs, then it asserts the three contrast values above, so that a later change of the colour that breaks them fails the build.
+
+Out of scope:
+- Any other accent colour, a light theme, a new colour token or a change of the ground, text or group colours.
+- The App icon's colour: it follows the signal colour and is covered by REQ-0031 (Decisions, item 8).
+
+Related features:
+- All features listed in the header of this requirement: the colour only, presentation only. No feature is added or changed.
+
+Open questions:
+- Closed 2026-12-02: the architect has updated `--color-signal` in ADR 0028 section 16.2 to `#c6f03a` (checked: the value is in the ADR). The glossary (`CLAUDE.md`) is updated too: the Orange rule is superseded by the Signal rule and `#ff6a2b` is removed (checked: the entry is in the working tree). No question open.
+
 ## Problem
 The app has been reskinned twice (the dark luxury look of 2026-11-03 and the accent changes of REQ-0028). The user rejected the reskin as AI-generated and said that only the colours changed while the layouts stayed the same. The week view is a column grid that does not show how long lobbies are or how the groups' lobbies relate; the Group rail takes a column of the screen for icons; and the Next up card is a box beside the week. The user wants a real redesign of the structure and the look, with a clear visual idea that is not generic.
 

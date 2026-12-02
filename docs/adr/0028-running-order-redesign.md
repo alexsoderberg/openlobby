@@ -1,5 +1,5 @@
 # 0028. Running order redesign: light tokens, fonts, Top bar, group colour and Orange rule
-Status: Accepted (2026-11-21), amended 2026-11-21: dark theme only. Section 16 replaces the light palette and parts of sections 1 to 9, 12 to 14. Implements REQ-0029 (Decided). The user's decisions of 2026-11-21 are in sections 12 and 16.
+Status: Accepted (2026-11-21), amended 2026-11-21: dark theme only; amended 2026-12-02: signal colour Volt and the Signal rule (Amendment 2026-12-02 at the end of this ADR). Section 16 replaces the light palette and parts of sections 1 to 9, 12 to 14. Implements REQ-0029 (Decided). The user's decisions of 2026-11-21 are in sections 12 and 16.
 Amends: ADR 0014, 0015, 0016, 0018, 0021, 0023, 0026 and 0027 (each has an "Amendment 2026-11-21" pointer). Where they differ, this ADR wins.
 
 ## Context
@@ -248,14 +248,14 @@ Declared in `:root` of `frontend/src/styles/global.css`. The names are the archi
 | `--color-control-line` | `#7a7268` | the border of a control: text field, Dropdown trigger, secondary button (1 px). At least 3:1 on ground (3.88), surface (3.54) and raised (3.13), WCAG 1.4.11 |
 | `--color-text` | `#f2ede5` | text, icons, the focus outline, the outline of my own block, fills of selected controls and meters (for example the view toggle thumb and the meter fill) |
 | `--color-muted` | `#aaa298` | secondary text |
-| `--color-signal` | `#ff6a2b` | the Orange rule (16.4) only. It is the one accent token: a new accent changes only this value and the list in 16.4 stays |
+| `--color-signal` | `#c6f03a` (Volt; was `#ff6a2b`, Amendment 2026-12-02) | the Signal rule (16.4) only. It is the one accent token: a new accent changes only this value and the list in 16.4 stays |
 | `--color-on-signal` | `#161412` | text and icons on the signal fill, Top bar text and tab underline |
 | `--color-danger` | `#ff7a85` | danger text and danger border |
 | `--color-scrim` | `rgb(0 0 0 / 0.6)` | Create frame and dialog scrim. ASSUMPTION: not in the mockups; the UI/UX expert checks it in the browser |
 | `--color-group-1` to `--color-group-6` | `#6f97f7`, `#4fbf7f`, `#e0b83a`, `#ec7aa6`, `#3dbab5`, `#a98be8` | group colour (section 5) |
 | `--color-on-group` | `#161412` | text on every group fill |
 
-Contrast (the user's check): text 15.8:1 on ground; muted at least 5.9:1 on ground, surface and raised; signal 6.4:1 on ground; danger 7.3:1 on ground; text on group fills 6.5 to 9.7:1. Rule: every text colour on a surface in the table is at least 4.5:1. `styles/tokens.test.ts` checks it, and checks that `--color-control-line` is at least 3:1 on ground, surface and raised.
+Contrast (the user's check): text 15.8:1 on ground; muted at least 5.9:1 on ground, surface and raised; signal 13.93:1 on ground (Volt, Amendment 2026-12-02); danger 7.3:1 on ground; text on group fills 6.5 to 9.7:1. Rule: every text colour on a surface in the table is at least 4.5:1. `styles/tokens.test.ts` checks it, and checks that `--color-control-line` is at least 3:1 on ground, surface and raised.
 
 Names replaced (sections 1 and 2 used the light names):
 
@@ -278,7 +278,7 @@ The other names of section 1 keep their meaning (ground, rule, danger, group col
 - Checkboxes and radios: `accent-color: var(--color-text)`.
 - Buttons. Primary: signal fill, on-signal text, no colour change on hover, press is a transform. Secondary: surface fill, control-line border, text; hover raised. Ghost: no border, text; hover raised. Danger: no fill, danger border and text; hover raised. Icon-only buttons follow the same rules.
 
-### 16.4 Orange rule (replaces section 6)
+### 16.4 Signal rule (replaces section 6; was the Orange rule, renamed by Amendment 2026-12-02)
 `--color-signal` is used for these seven things and nothing else:
 1. The Top bar background, at every width. Option 1 shows the orange bar on phones too, so this replaces the ground bar under 760 px (section 3 and REQ-0029 item 3). Text on it is `--color-on-signal`.
 2. The primary button fill.
@@ -289,11 +289,11 @@ The other names of section 1 keep their meaning (ground, rule, danger, group col
 7. My own avatar in a player list: signal fill with on-signal initials; with a picture, an inset 2 px signal ring instead of the fill (ADR 0018 Amendment 2026-12-01, point 13).
 
 Rules:
-- Signal is never text except in item 4. Elsewhere it is a fill or an icon. Measured: signal on surface 5.9:1 (architect's calculation; the token test checks it).
+- Signal is never text except in item 4. Elsewhere it is a fill or an icon. Measured: signal on surface 12.72:1 (Volt, Amendment 2026-12-02; the token test checks it).
 - Dropdown lists use no signal. The selected option has a check mark and a 2 px edge at its left in text colour. The highlighted option has the raised fill. This changes REQ-0029 item 9 (section 12, item 2).
 - Counts, the admin marker, the Monogram and the joined marks are text colour.
 - Group colours are never used for states or focus.
-- Test `styles/orangeRule.test.ts` replaces the Gold rule test: `--color-signal` as `color` only in the Next up band selectors (item 4); as a background only in the selectors of items 1 to 3 and 5 to 7; the focus rule uses `--color-text`.
+- Test `styles/signalRule.test.ts` (was `orangeRule.test.ts`, renamed by Amendment 2026-12-02) replaces the Gold rule test: `--color-signal` as `color` only in the Next up band selectors (item 4); as a background only in the selectors of items 1 to 3 and 5 to 7; the focus rule uses `--color-text`.
 
 ### 16.5 Radius (replaces the radius part of section 2)
 - Two tokens only, in `:root`: `--radius: 8px` and `--radius-sm: 4px`. The ADR 0023 names `--radius-panel`, `--radius-popover`, `--radius-control`, `--radius-badge` and `--radius-chip` are removed. `--radius` takes the first three; `--radius-sm` takes the last two.
@@ -392,6 +392,35 @@ DECISION, architect, on the review of the PR3b build and the decisions the user 
 3. **The initials Avatar stays in Member list rows (amends section 16.8 and the glossary "Avatar" row). DECISION, user, 2026-11-23.** Each Member list row keeps `Avatar` with the initials of the name. The Avatar is the slot for the Discord picture of ADR 0018: when that is built, the picture is added to `Avatar` (read `Avatar` for `PersonAvatar`, ADR 0018 Amendment 2026-12-01), in the same place in the same row, and the row layout does not change. The picture is not built now (YAGNI).
 4. **"Make group admin" is an Icon-only button (amends the glossary "Icon-only button" use, and section 16.3). DECISION, user, 2026-11-23. ACCEPTED as built.** `MakeGroupAdminAction` uses `IconButton` (`ui/IconButton.tsx`) with the `makeAdmin` Icon, the label "Make group admin" and the member's name as subject. So the accessible name is the label plus the subject. Mouse and keyboard show the label as Tooltip; touch shows the label beside the Icon. The action still asks first in the Confirm dialog (`MakeGroupAdminDialog`), and the list refreshes only after the dialog closes, as built.
    - Open, not blocking: the glossary row "Icon-only button" says "For secondary actions only (edit, copy)". A role change is not one of those examples. The architect adds "make admin" to that row in `CLAUDE.md` in a separate docs change. The reviewer does not block PR3b on the wording.
+
+## Amendment 2026-12-02 (signal colour Volt and the Signal rule)
+DECISION, user, 2026-12-02. The signal colour changes from orange to Volt. The user found that dark with orange evokes the branding of a well-known adult website. The ground and all other tokens stay. The uses of the signal colour do not change, only its value and its name.
+
+1. **Value (amends section 16.2).** `--color-signal` is `#c6f03a` (Volt). `--color-on-signal` stays `#161412`. The token name `--color-signal` stays. The value is the only token value that changes.
+2. **Name (amends section 16.4 and the glossary).** The Orange rule is renamed the Signal rule. The closed list of seven uses in 16.4 is unchanged, item by item, and so are its rules: signal is text only in item 4, never a focus colour, never in a Dropdown list, and never on a group colour. The glossary row is "Signal rule" in `CLAUDE.md`; "Orange rule" is superseded there.
+3. **Measured contrast (architect, from the demos in `docs/design/accent-colour-demos.html`, 2026-12-02).** On-signal text on signal 13.93:1. Signal text on surface 12.72:1 and on raised 11.24:1. Signal on ground 13.93:1 (the Now line). These values replace the earlier 6.4:1 on ground and 5.9:1 on surface. Section 16.11 item 1 (focus in the Top bar is `--color-on-signal`) stands unchanged.
+4. **Nearest group colour.** Group 3 (`--color-group-3`, `#e0b83a`, yellow) is the nearest group colour, at OKLab distance 15. The rule of section 16.4 stays: no group colour equals the signal colour, which `styles/tokens.test.ts` checks. No distance threshold is added (YAGNI). The UI/UX expert checks in the browser that the Now line stays visible where it crosses a group 3 block.
+5. **Test (amends section 14 and 16.4).** `frontend/src/styles/orangeRule.test.ts` is renamed `frontend/src/styles/signalRule.test.ts`. Its checks stay. Wherever this ADR names `orangeRule.test.ts`, read `signalRule.test.ts`.
+6. **Older text.** Wherever this ADR, or ADR 0018, 0021 and 0027, names orange, `#ff6a2b` or the Orange rule as the signal colour, read signal, Volt `#c6f03a` and the Signal rule. The light palette of section 1 (`--color-orange` `#FF5B1F`) is history and is not changed.
+7. **Code.** The code still has `#ff6a2b` until the implementation change is made. The UI/UX expert owns it. The places are listed in the architect's handover of 2026-12-02 and in the Amendment's implementation note below.
+
+Implementation note (for the UI/UX expert, one PR):
+- `frontend/src/styles/global.css`: the value of `--color-signal` (line 76); the comment on line 58 that names `styles/orangeRule.test.ts`; the comment on line 75 and line 2879 that name the Orange rule.
+- `frontend/src/styles/tokens.test.ts`: the expected value of `--color-signal` (line 60) becomes `#c6f03a`. Line 143 (`--color-orange` in the list of removed names) stays, because the name is still removed.
+- `frontend/src/styles/orangeRule.test.ts`: rename to `signalRule.test.ts`; the describe title and the comment on lines 6 and 45.
+- `frontend/src/features/lobbies/LobbyDetailPage.test.tsx` lines 635 and 661: the comments that name `orangeRule.test.ts`.
+- `frontend/src/ui/Brand.tsx` line 3: the comment that names the Orange rule.
+- `docs/design/app-logo/open-seat-dark.svg`: the mark colour `#ff6a2b` becomes `#c6f03a` (the App icon, ADR 0030 section 3a). This file is the UI/UX expert's; the architect does not change it.
+- Generated `frontend/dist/` is not tracked in git and is rebuilt; nothing to edit there.
+
+Consequences:
+- Text on the Next up band (the eyebrow and the countdown) gets a higher contrast than with orange (13.93:1 on ground, against 6.4:1). The look of the Top bar, the primary button, the Now line and the other uses changes colour only.
+- Volt is close to group 3 yellow, so the Now line and the Next up eyebrow need the browser check of point 4.
+- The rule is the same, so the reviewer checks the same list. Only the names of the test and the glossary row change.
+
+Alternatives considered:
+- Keep orange and change only the name: rejected by the user, because the colour itself is the problem.
+- Other accents: not in this amendment. The token value can change again later without a rename (section 16.2).
 
 ## Amendments made with this ADR
 Each amended ADR carries a pointer section "Amendment 2026-11-21 (ADR 0028)". The rule of this ADR wins where they differ. ADRs 0014, 0015, 0016, 0018, 0021, 0023, 0026 and 0027.
