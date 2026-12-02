@@ -15,7 +15,7 @@ A shared, clear overview of when the group can play and who is in. Less coordina
 - No integration with the games (no API coupling, no automatic sync of game state). Exception (DECISION, user, 2026-11-25; REQ-0030): item names and icons may be read from a publisher's public game data API for display only. Never game state (characters, progress), no sync, no login to a game.
 - No public calendar. Groups are private and are reached only via invite link.
 - No calendar sync with Google, Outlook or Discord events in the MVP.
-- No native mobile app in the MVP. A web browser is enough.
+- No native mobile app in the MVP. A web browser is enough. Amendment 2026-12-02 (REQ-0031, DECISION, user, 2026-12-02): the web app may be installed on the home screen of a phone. It stays no native app and no store app.
 - No payment, no premium tiers.
 - No user-managed game list in the MVP. Members do not add or propose games in the list.
 
