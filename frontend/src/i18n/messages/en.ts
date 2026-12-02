@@ -456,6 +456,11 @@ export const en = {
   profileHeading: "You",
   profileNameLabel: "Signed in as",
   profileAccountHeading: "Account",
+  /** Install help (REQ-0031): plain text, no button or link. */
+  installHelpIphone:
+    'On iPhone: in Safari, tap Share, then "Add to Home Screen".',
+  installHelpAndroid:
+    "On Android: in the browser menu, choose Install app or Add to Home screen.",
   profileSystemAdminHeading: "System admin",
   preferredGameRoles: {
     heading: "Game roles",

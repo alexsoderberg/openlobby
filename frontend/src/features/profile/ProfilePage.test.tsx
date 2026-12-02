@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { ApiProvider } from "../../api";
@@ -30,6 +30,26 @@ describe("ProfilePage", () => {
     ]);
     expect(screen.getByText(testUser.displayName)).toBeTruthy();
     expect(screen.queryByRole("link", { name: en.gameListLink })).toBeNull();
+  });
+
+  it("shows the Install help as two text lines in the Account section, with no button or link (REQ-0031)", () => {
+    renderWithApi(
+      <ProfilePage
+        user={testUser}
+        onLogout={vi.fn()}
+        onUnauthenticated={vi.fn()}
+      />,
+    );
+
+    const account = within(
+      screen
+        .getByRole("heading", { name: en.profileAccountHeading })
+        .closest("section")!,
+    );
+    expect(account.getByText(en.installHelpIphone)).toBeTruthy();
+    expect(account.getByText(en.installHelpAndroid)).toBeTruthy();
+    expect(account.queryByRole("button")).toBeNull();
+    expect(account.queryByRole("link")).toBeNull();
   });
 
   it.each([

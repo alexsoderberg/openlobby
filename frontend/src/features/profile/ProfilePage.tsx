@@ -36,6 +36,10 @@ export function ProfilePage({
               <p className="profile__name">{user.displayName}</p>
             </div>
           </div>
+          <div className="install-help">
+            <p className="form-hint">{m.installHelpIphone}</p>
+            <p className="form-hint">{m.installHelpAndroid}</p>
+          </div>
         </Panel>
         <PreferredGameRoles onUnauthenticated={onUnauthenticated} />
         <GoalsSection onUnauthenticated={onUnauthenticated} />

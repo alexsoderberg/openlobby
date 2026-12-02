@@ -2691,6 +2691,13 @@ main:focus {
   overflow-wrap: anywhere;
 }
 
+/* Install help (REQ-0031) sits under the name, set apart from it. */
+.install-help {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-4);
+}
+
 /* A settings row that opens another page: a ruled row, and the whole row is the link, so it drops the underline. */
 .nav-row {
   padding-inline: 0;
