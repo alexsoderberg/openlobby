@@ -19,6 +19,7 @@ pass() { echo "ok    $*"; }
 fail() { echo "FAIL  $*" >&2; failures=$((failures + 1)); }
 # The secret values are in the URLs, so the responses are discarded and nothing is echoed.
 send() { curl -sk --max-time 20 -o /dev/null "$@"; }
+headers_of() { curl -sk --max-time 20 -o /dev/null -D - "$1"; }
 
 # Asserts that the directive occurs in the effective configuration only with the expected text.
 assert_directive() { # service config directive expected
@@ -47,6 +48,49 @@ check_frontend_user() {
     local uid
     uid=$(compose exec -T frontend awk '/^Uid:/ {print $2}' /proc/1/status) || { fail "frontend: cannot read PID 1 status"; return; }
     if [ "$uid" = 101 ]; then pass "frontend: PID 1 runs as uid 101"; else fail "frontend: PID 1 runs as uid '$uid', expected 101"; fi
+}
+
+# Cache headers (ADR 0030 section 4). The asset name comes from index.html, so the check follows each build.
+check_cache_headers() {
+    local index asset headers result
+    index=$(curl -sk --max-time 20 "$BASE_URL/") || { fail "cache: cannot read /"; return; }
+    headers=$(headers_of "$BASE_URL/")
+    if grep -qi '^cache-control: no-cache' <<<"$headers"; then pass "cache: / is no-cache"; else fail "cache: / is not no-cache"; fi
+    asset=$(grep -oE '/assets/[^"]+' <<<"$index" | head -n 1)
+    if [ -z "$asset" ]; then fail "cache: index.html names no /assets/ file"; return; fi
+    headers=$(headers_of "$BASE_URL$asset")
+    if grep -qi '^cache-control: public, max-age=31536000, immutable' <<<"$headers"; then
+        pass "cache: $asset is immutable"
+    else
+        fail "cache: $asset lacks the immutable Cache-Control"
+    fi
+    headers=$(headers_of "$BASE_URL/api/auth/me")
+    if grep -qi 'max-age' <<<"$headers"; then fail "cache: /api/ response has max-age"; else pass "cache: /api/ has no max-age"; fi
+    # A missing file must not be answered with index.html (try_files would do that without the location rules).
+    result=$(curl -sk --max-time 20 -o /dev/null -w '%{http_code}' "$BASE_URL/icons/SMOKETEST-missing.png")
+    if [ "$result" = 404 ]; then pass "cache: missing /icons/ file is 404"; else fail "cache: missing /icons/ file gives $result, expected 404"; fi
+}
+
+# The manifest and the icons arrive with PRs W1 and W2 (ADR 0030 section 3). Until a file is in the image, its check
+# is skipped: a request for it would only show index.html.
+check_web_app_files() {
+    local headers
+    if compose exec -T frontend test -f /usr/share/nginx/html/manifest.webmanifest; then
+        headers=$(headers_of "$BASE_URL/manifest.webmanifest")
+        if grep -qi '^content-type: application/manifest+json' <<<"$headers"; then
+            pass "manifest: served as application/manifest+json"
+        else
+            fail "manifest: content type is not application/manifest+json"
+        fi
+    else
+        echo "skip  manifest: /manifest.webmanifest is not in the image yet (PR W1)"
+    fi
+    if compose exec -T frontend test -f /usr/share/nginx/html/icons/icon-192.png; then
+        headers=$(headers_of "$BASE_URL/icons/icon-192.png")
+        if grep -qi '^content-type: image/png' <<<"$headers"; then pass "icon: icon-192.png served as image/png"; else fail "icon: icon-192.png content type is wrong"; fi
+    else
+        echo "skip  icon: /icons/icon-192.png is not in the image yet (PR W2)"
+    fi
 }
 
 # The edge workers run as user nginx (ADR 0009 operations base, item 1). The master runs as root and is not checked.
@@ -174,6 +218,8 @@ main() {
     check_edge_workers
     check_frontend
     check_frontend_user
+    check_cache_headers
+    check_web_app_files
     check_postgres_settings
     check_networks
     send_secret_requests
