@@ -19,6 +19,7 @@ pass() { echo "ok    $*"; }
 fail() { echo "FAIL  $*" >&2; failures=$((failures + 1)); }
 # The secret values are in the URLs, so the responses are discarded and nothing is echoed.
 send() { curl -sk --max-time 20 -o /dev/null "$@"; }
+headers_of() { curl -sk --max-time 20 -o /dev/null -D - "$1"; }
 
 # Asserts that the directive occurs in the effective configuration only with the expected text.
 assert_directive() { # service config directive expected
@@ -47,6 +48,50 @@ check_frontend_user() {
     local uid
     uid=$(compose exec -T frontend awk '/^Uid:/ {print $2}' /proc/1/status) || { fail "frontend: cannot read PID 1 status"; return; }
     if [ "$uid" = 101 ]; then pass "frontend: PID 1 runs as uid 101"; else fail "frontend: PID 1 runs as uid '$uid', expected 101"; fi
+}
+
+# Cache headers (ADR 0030 section 4). The asset name comes from index.html, so the check follows each build.
+check_cache_headers() {
+    local response asset headers result
+    # One request gives the headers and the body (index.html), which names the asset.
+    response=$(curl -sk --max-time 20 -D - "$BASE_URL/") || { fail "cache: cannot read /"; return; }
+    if grep -qi '^cache-control: no-cache' <<<"$response"; then pass "cache: / is no-cache"; else fail "cache: / is not no-cache"; fi
+    asset=$(grep -oE '/assets/[^"]+' <<<"$response" | head -n 1)
+    if [ -z "$asset" ]; then fail "cache: index.html names no /assets/ file"; return; fi
+    headers=$(headers_of "$BASE_URL$asset")
+    if grep -qi '^cache-control: public, max-age=31536000, immutable' <<<"$headers"; then
+        pass "cache: $asset is immutable"
+    else
+        fail "cache: $asset lacks the immutable Cache-Control"
+    fi
+    headers=$(headers_of "$BASE_URL/api/auth/me")
+    # Only the Cache-Control line counts: edge also sends Strict-Transport-Security with max-age.
+    if grep -qi '^cache-control:.*max-age' <<<"$headers"; then fail "cache: /api/ response has max-age"; else pass "cache: /api/ has no max-age"; fi
+    # A missing file must not be answered with index.html (try_files would do that without the location rules).
+    result=$(curl -sk --max-time 20 -o /dev/null -w '%{http_code}' "$BASE_URL/icons/SMOKETEST-missing.png")
+    if [ "$result" = 404 ]; then pass "cache: missing /icons/ file is 404"; else fail "cache: missing /icons/ file gives $result, expected 404"; fi
+    # A 404 under /assets/ must carry no Cache-Control, so that a missing hashed file is never cached for a year.
+    headers=$(headers_of "$BASE_URL/assets/SMOKETEST-missing.js")
+    if grep -q '^HTTP/[0-9.]* 404' <<<"$headers" && ! grep -qi '^cache-control:' <<<"$headers"; then
+        pass "cache: missing /assets/ file is 404 with no Cache-Control"
+    else
+        fail "cache: missing /assets/ file is not a 404 without Cache-Control"
+    fi
+}
+
+# The manifest and an icon (ADR 0030 section 3). Both must exist: a missing file is a 404, not index.html.
+check_web_app_files() {
+    local headers
+    headers=$(headers_of "$BASE_URL/manifest.webmanifest")
+    if grep -qi '^content-type: application/manifest+json' <<<"$headers"; then
+        pass "manifest: served as application/manifest+json"
+    else
+        fail "manifest: /manifest.webmanifest is missing or not application/manifest+json"
+    fi
+    if grep -qi '^cache-control: no-cache' <<<"$headers"; then pass "manifest: is no-cache"; else fail "manifest: is not no-cache"; fi
+    headers=$(headers_of "$BASE_URL/icons/icon-192.png")
+    if grep -qi '^content-type: image/png' <<<"$headers"; then pass "icon: icon-192.png served as image/png"; else fail "icon: /icons/icon-192.png is missing or not image/png"; fi
+    if grep -qi '^cache-control: no-cache' <<<"$headers"; then pass "icon: is no-cache"; else fail "icon: is not no-cache"; fi
 }
 
 # The edge workers run as user nginx (ADR 0009 operations base, item 1). The master runs as root and is not checked.
@@ -174,6 +219,8 @@ main() {
     check_edge_workers
     check_frontend
     check_frontend_user
+    check_cache_headers
+    check_web_app_files
     check_postgres_settings
     check_networks
     send_secret_requests

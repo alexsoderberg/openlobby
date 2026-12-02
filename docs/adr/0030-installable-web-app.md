@@ -1,5 +1,5 @@
 # 0030. Installable web app: manifest, App icon files and no service worker
-Status: Accepted (2026-12-02), amended 2026-12-02 (section 3a: the App icon is decided; section 5: the login question waits for the device test)
+Status: Accepted (2026-12-02), amended 2026-12-02 (section 3a: the App icon is decided; section 4: no `always` on `Cache-Control`, merge order; section 5: the login question waits for the device test)
 
 ## Context
 REQ-0031 (F-046) lets a member add OpenLobby to the home screen of an Android or iPhone and open it full screen. The user decided: installed from the browser, no store app, no offline use, no push, the name "OpenLobby", a custom logo that is not chosen yet, and one extra Discord login in the installed app on iOS. The requirement's "For the architect" section asks for the smallest install setup, a decision on a service worker, the freshness rule for a new deploy, login in standalone mode, safe areas, the icon pipeline and cache headers.
@@ -82,15 +82,18 @@ Installed app and browser load the same files. Without a service worker the app 
 
 ```nginx
 location /assets/ {
-    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    add_header Cache-Control "public, max-age=31536000, immutable";
 }
 
 location / {
-    add_header Cache-Control "no-cache" always;
+    add_header Cache-Control "no-cache";
     try_files $uri $uri/ /index.html;
 }
 ```
 
+- Amendment 2026-12-02 (DECISION, architect): `add_header Cache-Control` is written **without** `always`. Without `always` nginx sets the header only on the success and redirect codes (200, 201, 204, 206, 301, 302, 303, 304, 307, 308), so a `404` carries no `Cache-Control`. With `always` a missing hashed file under `/assets/` would answer `404` with `public, max-age=31536000, immutable` and be cached by the browser for a year. Rule for every `Cache-Control` in `infra/frontend/nginx.conf`: no `always`. The smoke test checks that a missing `/assets/` file answers `404` with no `Cache-Control`.
+- Amendment 2026-12-02: `/icons/` and `/fonts/` are a regex `location ~ ^/(icons|fonts)/` with `Cache-Control: no-cache` and no `try_files`, so a missing file is a `404` and never the `index.html` fallback (section 3). The regex location takes precedence over `location /`, so it is not caught by the fallback.
+- Amendment 2026-12-02: merge order of the PRs of section 0 is S1, W3, then W1 and W2 together, then I1. I1's smoke-test checks of the manifest and the icons have no skip, because the files exist only after W1 and W2.
 - `/assets/` holds Vite's hashed build output. Its names change with every build, so it can be cached for a year.
 - Everything else (`index.html`, the single-page fallback for `/invite/...`, the manifest, the icons, the fonts) is revalidated on each load. nginx answers `304` with its `ETag` and `Last-Modified`, which is cheap on the Pi.
 - `edge` is not changed. Its `location /` in `infra/edge/app.inc` only sets `proxy_pass`, so upstream headers pass through, and `infra/edge/default.conf.template` sets `Cache-Control: no-store` only in `@login_failed` (lines 40 to 41) and in `host-proxy.conf.template` (ADR 0009). No `Cache-Control` is added to `/`.
