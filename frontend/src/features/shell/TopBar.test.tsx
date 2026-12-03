@@ -47,7 +47,25 @@ describe("TopBar", () => {
   it("marks no tab on a page outside the nav", () => {
     renderTopBar();
     expect(document.querySelector("[aria-current]")).toBeNull();
+    expect(document.querySelector(".tab-bar__indicator")).toBeNull();
   });
+
+  it.each([
+    ["home", "1"],
+    ["groups", "2"],
+    ["profile", "3"],
+  ] as const)(
+    "puts the one tab indicator in the column of the %s tab, so a page change can move it",
+    (section, column) => {
+      renderTopBar({ section });
+
+      const indicators = document.querySelectorAll<HTMLElement>(
+        ".tab-bar__indicator",
+      );
+      expect(indicators).toHaveLength(1);
+      expect(indicators[0].style.getPropertyValue("--tab-column")).toBe(column);
+    },
+  );
 
   it("shows my name and avatar on a link to the You page named for me", () => {
     renderTopBar();

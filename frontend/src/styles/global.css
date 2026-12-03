@@ -219,6 +219,8 @@
   --duration-scrim: 0.35s;
   --duration-page: 0.24s;
   --duration-page-out: 0.12s;
+  /* The new page starts once the old one is mostly gone: no double image, and no blank frame between them. */
+  --delay-page-in: 0.04s;
   --page-shift: 12px;
   /* Running order (ADR 0028 section 4, amended by the user 2026-11-22): about this many hours show at once beside the
      day names on wide screens, the rest scrolls sideways; an hour is never narrower than the hour minimum, so a
@@ -2511,9 +2513,15 @@ main:focus {
     calc(var(--space-2) + env(safe-area-inset-bottom));
   background: var(--color-surface);
   border-top: 1px solid var(--color-rule-strong);
+  /* Its own transition name keeps it still above the page that changes beneath it. */
+  view-transition-name: app-tabs;
+  view-transition-class: still;
 }
 
 .tab {
+  /* Positioned, so the tab paints above the indicator behind it. Its transition name is set by TopBar. */
+  position: relative;
+  view-transition-class: tab-move;
   display: grid;
   justify-items: center;
   align-content: center;
@@ -2542,10 +2550,29 @@ main:focus {
   visibility: hidden;
 }
 
-/* The active tab: a signal fill with on-signal text (ADR 0028 section 16.4 item 5). */
+/* The active tab: a signal fill with on-signal text (ADR 0028 section 16.4 item 5). The fill is the indicator, one
+   element in the active tab's grid cell, so a page change moves it from the old tab to the new one. */
 .tab[aria-current="page"] {
-  background: var(--color-signal);
   color: var(--color-on-signal);
+}
+
+.tab-bar__indicator {
+  position: absolute;
+  inset: 0;
+  /* Decoration only: taps go through to the tab. */
+  pointer-events: none;
+  grid-row: 1 / span 1;
+  grid-column: var(--tab-column, 1) / span 1;
+  background: var(--color-signal);
+  view-transition-name: tab-indicator;
+  view-transition-class: tab-move;
+}
+
+/* Only the fill of the phone Tab bar is rounded; the underline from 760px is square. */
+@media (width < 47.5rem) {
+  .tab-bar__indicator {
+    border-radius: var(--radius);
+  }
 }
 
 /* The "+" is a primary action (ADR 0028 section 16.4 item 2): two bars from one centre, turned into a cross while
@@ -2587,6 +2614,8 @@ main:focus {
   );
   width: var(--size-plus-tab);
   height: var(--size-plus-tab);
+  /* Its own transition name keeps it above the page that changes beneath it, and fades it with that page. */
+  view-transition-name: app-plus;
 }
 
 /* --origin-x and --origin-y are set inline to the centre of the pressed "+" (like --meter-value, so they have a fallback). The Create group form grows out of the pressed "+". The frame stays put; only the card scales, so the
@@ -3376,11 +3405,15 @@ main:focus {
     --toast-bottom: var(--space-3);
   }
 
-  /* The bar's items stretch to its height, so the active tab's underline sits on the bar's bottom edge. */
+  /* The bar's items stretch to its height. Sticky, so already a stacking context: its own transition name keeps
+     it still and above the changing page. Phones get no name, since a name makes a stacking context that would
+     put the page over the Tab bar. */
   .top-bar {
     position: sticky;
     top: 0;
     z-index: var(--z-top-bar);
+    view-transition-name: app-top;
+    view-transition-class: still;
     justify-content: flex-start;
     align-items: stretch;
     gap: var(--space-6);
@@ -3405,19 +3438,22 @@ main:focus {
   }
 
   /* The nav of the Tab bar, back in the Top bar as text tabs. */
+  /* Positioned, so the indicator takes the active tab's grid cell. */
   .tab-bar {
-    position: static;
+    position: relative;
     inset: auto;
     z-index: auto;
-    display: flex;
-    gap: var(--space-4);
+    display: grid;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    align-content: center;
+    column-gap: var(--space-4);
     padding: 0;
     background: none;
     border: 0;
   }
 
   .tab {
-    position: relative;
     display: flex;
     align-items: center;
     color: var(--color-on-signal);
@@ -3427,16 +3463,11 @@ main:focus {
 
   /* The active tab: an on-signal underline and a bold weight, not a fill (ADR 0028 section 16.4 item 5). */
   .tab[aria-current="page"] {
-    background: none;
     font-weight: var(--font-weight-tab-active);
   }
 
-  .tab[aria-current="page"]::after {
-    content: "";
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
+  .tab-bar__indicator {
+    top: auto;
     height: 3px;
     background: var(--color-on-signal);
   }
@@ -3471,8 +3502,9 @@ main:focus {
   }
 }
 
-/* Page change: only the main area animates, with opacity and transform. The shell, which does not change, stays
-   still, and the group boxes are not animated because that would animate size. */
+/* Page change: the main area animates with opacity and transform, and its group box is not animated, since that
+   would animate its size. The shell stays still. The old page fades fast, then the new one rises in, so the two
+   never show as one double image. */
 ::view-transition-group(root),
 ::view-transition-old(root),
 ::view-transition-new(root),
@@ -3480,12 +3512,55 @@ main:focus {
   animation: none;
 }
 
+/* A rule of its own: a browser without transition classes drops it and only lets the shell crossfade with itself. */
+::view-transition-group(.still),
+::view-transition-old(.still),
+::view-transition-new(.still) {
+  animation: none;
+}
+
+/* The tab indicator keeps the browser's own move from the old tab to the new one, so the eye follows it to the
+   new page, and the tabs crossfade their colour with it. Its box also takes the new tab's width on wide screens,
+   where tabs differ in width; that box is the browser's own snapshot layer, so no page layout runs. The images
+   fill the box, so the underline keeps its height. */
+::view-transition-group(.tab-move),
+::view-transition-old(.tab-move),
+::view-transition-new(.tab-move) {
+  animation-duration: var(--duration-page);
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(tab-indicator),
+::view-transition-new(tab-indicator) {
+  block-size: 100%;
+}
+
+/* The floating "+" stays still while both pages have it, and fades out or in with the page that has it alone. */
+::view-transition-group(app-plus),
+::view-transition-old(app-plus),
+::view-transition-new(app-plus) {
+  animation: none;
+}
+
+::view-transition-old(app-plus):only-child {
+  animation: page-out var(--duration-page-out) var(--ease-out) both;
+}
+
+::view-transition-new(app-plus):only-child {
+  animation: fade-in var(--duration-page) var(--ease-out) var(--delay-page-in)
+    both;
+}
+
+/* The group sits where the new page is, so the old page moves by the scroll change (set by navigation.ts) to
+   stay where the user saw it. */
 ::view-transition-old(app-main) {
-  animation: page-out var(--duration-page-out) var(--ease-in) both;
+  transform: translateY(var(--page-old-shift, 0px));
+  animation: page-out var(--duration-page-out) var(--ease-out) both;
 }
 
 ::view-transition-new(app-main) {
-  animation: page-in var(--duration-page) var(--ease-out) both;
+  animation: page-in var(--duration-page) var(--ease-out) var(--delay-page-in)
+    both;
 }
 
 @keyframes page-out {

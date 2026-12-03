@@ -27,9 +27,41 @@ describe("Top bar", () => {
     expect(phone).toMatch(/position:\s*fixed/);
     expect(phone).toMatch(/bottom:\s*0/);
     const wide = bodyOf(".tab-bar", WIDE);
-    expect(wide).toMatch(/position:\s*static/);
+    expect(wide).toMatch(/position:\s*relative/);
     expect(wide).toMatch(/inset:\s*auto/);
     expect(wide).toMatch(/z-index:\s*auto/);
+  });
+
+  it("keeps the phone Top bar free of a stacking context, so the fixed Tab bar stays above the page and takes taps", () => {
+    expect(bodyOf(".top-bar")).not.toMatch(
+      /view-transition-name|z-index|position:\s*sticky/,
+    );
+    expect(bodyOf(".top-bar", WIDE)).toMatch(/view-transition-name:\s*app-top/);
+  });
+
+  it("fades the floating + out and in with the page that has it alone", () => {
+    expect(bodyOf(".plus-button--fab")).not.toMatch(/view-transition-class/);
+    expect(bodyOf("::view-transition-old(app-plus):only-child")).toMatch(
+      /animation:\s*page-out var\(--duration-page-out\)/,
+    );
+    expect(bodyOf("::view-transition-new(app-plus):only-child")).toMatch(
+      /animation:\s*fade-in var\(--duration-page\)/,
+    );
+  });
+
+  it("names the Tab bar and the tab indicator for the page transition, and moves the indicator and the tabs together", () => {
+    expect(bodyOf(".tab-bar")).toMatch(/view-transition-name:\s*app-tabs/);
+    expect(bodyOf(".tab-bar__indicator")).toMatch(
+      /view-transition-name:\s*tab-indicator/,
+    );
+    expect(bodyOf(".tab-bar__indicator")).toMatch(
+      /view-transition-class:\s*tab-move/,
+    );
+    expect(bodyOf(".tab")).toMatch(/view-transition-class:\s*tab-move/);
+  });
+
+  it("lets taps through the tab indicator to the tab", () => {
+    expect(bodyOf(".tab-bar__indicator")).toMatch(/pointer-events:\s*none/);
   });
 
   it("reserves the active tab's weight in every label with a hidden copy that screen readers skip", () => {

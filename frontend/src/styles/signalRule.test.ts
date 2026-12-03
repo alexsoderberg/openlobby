@@ -16,8 +16,8 @@ const SIGNAL_USES = new Set([
   // 3. The Now line and the marker of today.
   ".running-order__now::before",
   '.running-order__heading[aria-current="date"] .running-order__weekday::after',
-  // 5. The active item of the phone Tab bar.
-  '.tab[aria-current="page"]',
+  // 5. The active item of the phone Tab bar: its fill is the tab indicator.
+  ".tab-bar__indicator",
   // 7. My own avatar in a player list.
   ".player-row--me > .initials-icon",
   '.player-row--me > .initials-icon[data-shows="picture"]',

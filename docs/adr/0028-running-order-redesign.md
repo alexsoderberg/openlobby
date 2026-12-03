@@ -423,5 +423,11 @@ Alternatives considered:
 - Keep orange and change only the name: rejected by the user, because the colour itself is the problem.
 - Other accents: not in this amendment. The token value can change again later without a rename (section 16.2).
 
+## Amendment 2026-12-03 (the Tab indicator moves between pages)
+DECISION, user, 2026-12-03. The look of the tabs does not change: the same colours, the same bold active tab, the same 3 px underline from 760 px and the same signal fill on the phone Tab bar.
+
+1. **One Tab indicator (amends the mechanism of section 16.4 item 5 and section 16.12 item 7).** The mark of the active tab is one element, the Tab indicator (`.tab-bar__indicator`), placed in the active tab's grid column (`--tab-column`), not the fill of the tab item and not an `::after` of the tab. From 760 px it is a 3 px `--color-on-signal` bar at the bottom edge of the tab. Under 760 px it is the signal fill with the `--radius` corners of 16.5. The rules of both items stand: the signal fill is only on the active tab, and the underline is on-signal.
+2. **The Tab indicator slides on a page change.** The browser moves the Tab indicator from the old tab to the new one (view transition name `tab-indicator`, class `tab-move`, timing `--duration-page` and `--ease-out`). The move is done by the browser's own snapshot layer, so no page layout runs. With reduced motion the change is instant, as in section 2.
+
 ## Amendments made with this ADR
 Each amended ADR carries a pointer section "Amendment 2026-11-21 (ADR 0028)". The rule of this ADR wins where they differ. ADRs 0014, 0015, 0016, 0018, 0021, 0023, 0026 and 0027.
