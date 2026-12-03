@@ -51,7 +51,7 @@ Open questions:
 - ASSUMPTION (product owner, user may change): Log out keeps its current place and secondary button style and is not placed in a panel of its own. The UI/UX expert's rework did not state this.
 
 ## Amendment 2026-12-02 (user decision, binding)
-Status of this amendment: Decided 2026-12-02, not yet built.
+Status of this amendment: Implemented (2026-12-02, PR #189).
 
 DECISION (user, 2026-12-02): the signal colour changes from orange `#ff6a2b` to "Volt" `#c6f03a`. Reason (user): dark with orange evokes the branding of a well-known adult website. The dark Stage theme stays. The demos are `docs/design/accent-colour-demos.html`. The change is:
 1. **Signal colour** (item 1a and every use of it: the Top bar, the primary button, the Now line, the marker of today, the Next up eyebrow and countdown, the active tab, a full role slot, my own avatar): the token `--color-signal` is `#c6f03a`. Its uses are the uses of item 1a, unchanged. The ground, the text colour, the group colours and `--color-on-signal` (`#161412`) stay as they are.
