@@ -241,6 +241,7 @@ Accepted by the architect on review of the PR1 backend. These change points 3, 4
 Amends point 5 (the reads that join `game_images`) and point 8 (the rule that the name is always shown as text beside the logo). Recorded with ADR 0022 Amendment 2026-11-17. The `GameLogo` component and its URL rule are unchanged.
 - **Point 5 (reads).** The choice reads of the member list (`choicesOfMembersSQL`) and of the lobby player list (`choicesOfLobbyPlayersSQL`) join `game_images` on `(game_id, kind = 'logo')` with a `LEFT JOIN`, and select only `version`, as `gameLogoVersion` of `PreferredGameRole` (ADR 0022 Amendment 2026-11-17). The cover is not joined there. The rule of point 5 for list reads (no byte column) applies.
 - **Point 8 (name rule).** Exception: in a Game chip of the Member list the game name is not shown as text (REQ-0021 Amendment 2026-11-17, user DECISION, 2026-11-17). The logo stays `aria-hidden`, as point 8 already requires. The name is in the chip's accessible name and in its Popover (ADR 0023 Amendment 2026-11-17). The logo size is `--size-game-logo` (2.5rem, the regular size of `GameLogo`). Everywhere else the name stays beside the logo, as REQ-0026 and this ADR say.
+- **Chip size.** Replaced by Amendment 2026-12-03 below (Game chip logo size, 1.5rem).
 
 ## Amendment 2026-11-17 (cover side gradient)
 DECISION, user, 2026-11-17 (REQ-0026 gets the same line from the product owner). The even scrim of point 8 (contrast) and item 9 (contrast) becomes a side gradient on the three cover places (Next up, the lobby page header, each lobby row). The dark colour and its contrast bound stay. What changes is that the dark part covers only the text side, and the rest of the cover shows. The even scrim barely showed because its alpha is set by the gold role slot badge over white (point 8).
@@ -366,3 +367,8 @@ One PR (branch `remove-cover`) with the contract, the regenerated types, migrati
 - **Rename the route to `/api/games/{gameId}/logo`.** Rejected for now: churn in the gateway, its tests, the URL builder and the contract, with no gain (section 2).
 - **Drop the `kind` column.** Rejected: it changes the primary key and every query, for no gain (section 2).
 - **Answer `cover` with 400 `invalid_request`.** Rejected: the code gives 404 `game_image_not_found` for every unknown kind, and the contract says so. Two answers for unknown kinds would be harder to explain.
+
+## Amendment 2026-12-03 (Game chip logo size, amends the Amendment 2026-11-17)
+DECISION, user, 2026-12-03 (feedback: the Game chips are "big and clumsy").
+1. **Chip size (replaces the size sentence of point 8 in the Amendment 2026-11-17).** The logo in a Game chip of the Member list is `--size-game-logo-small` (1.5rem), not `--size-game-logo` (2.5rem). `GameLogo size="small"` is used by `GameChip` only. The name rule of point 8 is unchanged.
+2. **Token (amends point 11).** The token `--size-game-logo-small` keeps its name and the `small` size keeps its name, but their value is 1.5rem for the Game chip only. The `calc` value of point 11 is not built, and week blocks show no logo (ADR 0028 section 7), so no other place uses `small`.

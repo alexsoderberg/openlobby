@@ -111,14 +111,14 @@ The Game chip groups a member's preferred game roles by game, draws the game's l
 The data design is in ADR 0022 Amendment 2026-11-17. The backend provides the contract change in `api/` before the frontend work starts. The Game chip must not join the game list from the frontend. The server already sends the roles in game order (ADR 0022); that order is kept.
 
 ### Game chip (Decided; Q2 to Q4 and Q6 are assumptions)
-- Given that I am a member of a group, when I see its member list, and a member has preferred game roles, then each game of those roles is one Game chip: the game's Game logo at the regular size of REQ-0026 (Amendment 2026-11-16), or its Monogram when it has none, followed by the Role icon of each of that game's preferred game roles that has one. The game name is not shown as visible text.
+- Given that I am a member of a group, when I see its member list, and a member has preferred game roles, then each game of those roles is one Game chip: the game's Game logo at the small size of 1.5rem (DECISION, user, 2026-12-03, see Q6), or its Monogram when it has none, followed by the Role icon of each of that game's preferred game roles that has one. The game name is not shown as visible text.
 - Given that a preferred game role of a game has no Role icon, when I see the Game chip, then the role's name is shown as short visible text after the icons of its game, e.g. "Top, Jungle" (ASSUMPTION, Q4).
 - Given that a member has preferred game roles in several games, when I see the member list, then there is one Game chip per game, in the order the server sends them, and the Game chips wrap onto the next line on a narrow row. There is no limit on the number of Game chips (ASSUMPTION, Q3).
 - Given that a member has no preferred game roles, when I see the member list, then nothing is shown, as today.
 - Given that two preferred game roles of one game have the same Role icon, when the Game chip is shown, then that icon appears once (ASSUMPTION, Q2).
 - Given that a Game chip is shown, when a screen reader reads the member list, then the Game chip's accessible name is the full text of REQ-0021 ("Plays ... in ..."), with the game name, the role names and the mode names. The logo, the monogram and the icons are hidden from assistive technology, so they never carry the information alone (WCAG 1.1.1, 4.1.2; REQ-0023 line 35).
 - Given that a Game chip is shown, when I use a phone, then its tap target is at least 44 px high and 44 px wide, and the Game chip does not change the layout of the list (REQ-0023, line 36).
-- Given that the Game logo is shown in a Game chip at the regular size, when a game has a logo, then the logo is shown at the size of REQ-0026 (Amendment 2026-11-16, regular); no new size is added (ASSUMPTION, Q6).
+- Given that the Game logo is shown in a Game chip at the regular size, when a game has a logo, then the logo is shown at the small size of 1.5rem, a new size for the member list (DECISION, user, 2026-12-03, see Q6).
 
 ### Full text on demand (Decided, Q1)
 - Given that a Game chip is shown, when I click it, tap it, or press Enter or Space while it has keyboard focus, then a popover shows the full text as today, with game names, role names and mode names.
@@ -174,7 +174,7 @@ Q5. DECISION (user, 2026-11-17): option A. Where does the compact form apply?
 - B. The member list of the Group view and the lobby player list. In a lobby every player has the same game, so the Game chip would show icons without a logo; the change is a second rule for one place.
 - Recommendation: A. Decided: A.
 
-Q6. ASSUMPTION (product owner, 2026-11-17, the user may override): option A. Size of the Game logo in the member list?
+Q6. DECISION (user, 2026-12-03): option B, a new smaller size for the Game logo in the member list, 1.5rem (`--size-game-logo-small`, `GameLogo` size `small`). Replaces the ASSUMPTION of 2026-11-17 (option A). Size of the Game logo in the member list?
 - A. The regular size of REQ-0026 (Amendment 2026-11-16), the size of the game list and the game choice. No new size. Recommended. It may make a member row tall when a person has several games; check in review.
 - B. A new smaller size for the member list, e.g. 1.5rem. Needs a DECISION by the user (REQ-0026 fixed the sizes by the user's decision) and a new design token (ADR 0023).
 - Recommendation: A.
