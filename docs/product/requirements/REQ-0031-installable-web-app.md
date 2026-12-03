@@ -1,7 +1,9 @@
 # REQ-0031. Installable web app on phones
-Status: Decided
+Status: Implemented (2026-12-03)
 Feature: F-046
 Priority: Should
+
+Verified 2026-12-03 on one iPhone (Add to Home Screen, App icon, full screen, status bar against the Top bar, Discord login and invite link in the installed app; PR #191 comment). Android not tested (DECISION, user, 2026-12-02). Not recorded separately: browser tab icon, App icon legibility at small sizes, the Install help lines, background behaviour.
 
 Decided by the user on 2026-12-02. All seven open questions of the draft are answered; the answers are recorded under Decisions below. The logo was chosen on the same day (Decisions, item 8). The user decided that the app is installed from the browser; no store app.
 
