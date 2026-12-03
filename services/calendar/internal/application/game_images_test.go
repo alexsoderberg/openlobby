@@ -70,8 +70,8 @@ func TestSetGameImageChecksInOrder(t *testing.T) {
 		want  error
 	}{
 		{name: "non-admin with an invalid image", actor: nonAdmin, game: gameID, data: []byte("text"), want: domain.ErrNotAllowed},
-		{name: "non-admin with a too large image", actor: nonAdmin, game: gameID, data: make([]byte, domain.MaxGameImageBytes+1), want: domain.ErrNotAllowed},
-		{name: "size before type", actor: admin, game: gameID, data: make([]byte, domain.MaxGameImageBytes+1), want: domain.ErrImageTooLarge},
+		{name: "non-admin with a too large image", actor: nonAdmin, game: gameID, data: make([]byte, domain.MaxImageBytes+1), want: domain.ErrNotAllowed},
+		{name: "size before type", actor: admin, game: gameID, data: make([]byte, domain.MaxImageBytes+1), want: domain.ErrImageTooLarge},
 		{name: "type before game", actor: admin, game: newID, data: []byte("text"), want: domain.ErrImageType},
 		{name: "unknown game", actor: admin, game: newID, data: jpegBytes, want: application.ErrGameNotFound},
 	}

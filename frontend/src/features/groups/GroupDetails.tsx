@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import type { Group } from "../../api";
-import { groupColorIndex } from "../../groupColor";
 import { useMessages } from "../../i18n";
 import { Avatar, ErrorAlert, Icon } from "../../ui";
 import { Lobbies } from "../lobbies";
 import { GameChips } from "./GameChip";
 import { GROUPS_PATH } from "./groupPath";
+import { GroupPictureSettings } from "./GroupPictureSettings";
+import { GroupSwatch } from "./GroupSwatch";
 import { MakeGroupAdminAction } from "./MakeGroupAdminAction";
 import type { GroupState } from "./useGroup";
 
@@ -20,7 +21,7 @@ export function GroupDetails({
   footerAction,
 }: {
   state: Exclude<GroupState, { status: "notFound" }>;
-  /** The logged-in user, to tell whether they may make others group admins. */
+  /** The logged-in user, to tell whether they are a group admin (Make group admin, Group picture). */
   viewerId: string;
   onRetry: () => void;
   /** Loads the group again without leaving the page. */
@@ -38,6 +39,9 @@ export function GroupDetails({
     return <ErrorAlert code={state.code} onRetry={onRetry} />;
 
   const { group } = state;
+  const viewerIsAdmin = group.members.some(
+    (member) => member.userId === viewerId && member.role === "admin",
+  );
   return (
     <>
       <p className="crumb">
@@ -62,10 +66,17 @@ export function GroupDetails({
         <div className="side-column">
           <MemberList
             group={group}
-            viewerId={viewerId}
+            viewerIsAdmin={viewerIsAdmin}
             onRefresh={onRefresh}
             onUnauthenticated={onUnauthenticated}
           />
+          {viewerIsAdmin && (
+            <GroupPictureSettings
+              group={group}
+              onChanged={onRefresh}
+              onUnauthenticated={onUnauthenticated}
+            />
+          )}
           {footerAction}
         </div>
       </div>
@@ -73,7 +84,7 @@ export function GroupDetails({
   );
 }
 
-/** The group colour square, the name at display size, the counts, and the actions at the right (REQ-0029 item 5). */
+/** The group colour square or picture, the name at display size, the counts, and the actions at the right (REQ-0029 item 5). */
 function GroupHeader({
   group,
   upcomingCount,
@@ -87,10 +98,10 @@ function GroupHeader({
   const members = m.groupMemberCount(group.members.length);
   return (
     <header className="group-head">
-      <span
-        className="group-swatch group-swatch--large"
-        data-group-color={groupColorIndex(group.id)}
-        aria-hidden="true"
+      <GroupSwatch
+        groupId={group.id}
+        pictureVersion={group.pictureVersion}
+        large
       />
       <div className="group-head__title">
         <h1>{group.name}</h1>
@@ -108,19 +119,17 @@ function GroupHeader({
 /** One row per member: the name, the admin marker and the member's Game chips (REQ-0021 Amendment 2026-11-17). */
 function MemberList({
   group,
-  viewerId,
+  viewerIsAdmin,
   onRefresh,
   onUnauthenticated,
 }: {
   group: Group;
-  viewerId: string;
+  /** Whether the viewer may make others group admins. */
+  viewerIsAdmin: boolean;
   onRefresh: () => void;
   onUnauthenticated: () => void;
 }) {
   const m = useMessages();
-  const viewerIsAdmin = group.members.some(
-    (member) => member.userId === viewerId && member.role === "admin",
-  );
   return (
     <section>
       <div className="heading-row">

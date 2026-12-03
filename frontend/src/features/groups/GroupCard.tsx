@@ -1,14 +1,14 @@
 import type { GroupOverview, NextLobby } from "../../api";
-import { groupColorIndex } from "../../groupColor";
 import { formatDateTime, useMessages } from "../../i18n";
 import { lobbyLabel } from "../../lobby";
 import { Avatar } from "../../ui";
 import { groupPath } from "./groupPath";
+import { GroupSwatch } from "./GroupSwatch";
 
 /**
  * One group of the Group list: a single link to its Group view (REQ-0024). The whole card is the link's
- * name, so a screen reader reads the name, the member count and the lobby line once. The group colour square, the
- * initials and "+N" are decoration beside the name and the count (REQ-0029 item 7). No member or player names.
+ * name, so a screen reader reads the name, the member count and the lobby line once. The group colour square (or the
+ * group picture, ADR 0031), the initials and "+N" are decoration beside the name and the count (REQ-0029 item 7). No member or player names.
  */
 export function GroupCard({
   group,
@@ -21,11 +21,7 @@ export function GroupCard({
   const notShown = group.memberCount - group.members.length;
   return (
     <a className="group-card" href={groupPath(group.id)}>
-      <span
-        className="group-swatch"
-        data-group-color={groupColorIndex(group.id)}
-        aria-hidden="true"
-      />
+      <GroupSwatch groupId={group.id} pictureVersion={group.pictureVersion} />
       <span className="group-card__head">
         <span className="group-card__name">{group.name}</span>
         <span className="group-card__count">

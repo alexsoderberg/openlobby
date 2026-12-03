@@ -91,6 +91,9 @@ const (
 type Group struct {
 	ID   string
 	Name string
+	// PictureVersion is the version of the group picture, nil without one. Set only by the group read and the group
+	// overview read (ADR 0031 point 5).
+	PictureVersion *string
 }
 
 // MaxOverviewMembers is the number of members a GroupOverview shows (REQ-0024, ADR 0025).

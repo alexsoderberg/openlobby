@@ -46,6 +46,7 @@ export {
   avatarUrl,
   errorCodeOf,
   gameImageUrl,
+  groupPictureUrl,
   isUnauthenticated,
   itemIconUrl,
   loginUrl,

@@ -16,12 +16,14 @@ import (
 
 // publicHandler implements the public endpoints of the OpenAPI contract.
 type publicHandler struct {
-	groups      *application.Groups
-	games       *application.Games
-	gameImages  *application.GameImages
-	invites     *application.InviteLinks
-	lobbies     *application.Lobbies
-	memberships *application.Memberships
+	groups     *application.Groups
+	games      *application.Games
+	gameImages *application.GameImages
+	// groupPictures are the pictures of the groups (ADR 0031).
+	groupPictures *application.GroupPictures
+	invites       *application.InviteLinks
+	lobbies       *application.Lobbies
+	memberships   *application.Memberships
 	// preferredGameRoles are the caller's own preferred game roles (ADR 0022).
 	preferredGameRoles *application.PreferredGameRoles
 	// items are the drop lists and the item catalog (ADR 0029).
@@ -115,7 +117,7 @@ func groupDetail(group domain.Group, members []domain.Member) (publicapi.GetGrou
 		}
 		list = append(list, publicapi.Member{UserId: userID, DisplayName: member.DisplayName, Role: publicapi.MemberRole(member.Role), HasAvatar: &member.HasAvatar, PreferredGameRoles: choices})
 	}
-	return publicapi.GetGroup200JSONResponse{Id: id, Name: group.Name, Members: list}, nil
+	return publicapi.GetGroup200JSONResponse{Id: id, Name: group.Name, Members: list, PictureVersion: group.PictureVersion}, nil
 }
 
 func publicErrorBody(ctx context.Context, code publicapi.ErrorBodyCode) publicapi.ErrorBody {

@@ -44,7 +44,8 @@ type memoryGroups struct {
 	visible map[string][]domain.PreferredGameRole
 	// lobbyGoals are the goals by user that the lobby read gives, as the adapter filters them, with item IDs only.
 	lobbyGoals map[string][]domain.Item
-	images     map[string]domain.GameImage // the logo by game ID
+	images     map[string]domain.GameImage    // the logo by game ID
+	pictures   map[string]domain.GroupPicture // the picture by group ID
 	// overviews are the Group overviews the overview reader answers to any caller.
 	overviews []domain.GroupOverview
 	// drops are the drop-list entries, goals the goals of all people, and itemNames the catalog's names; an item
@@ -198,7 +199,8 @@ func newRouterWithLive(store *memoryGroups, directory *fakeDirectory, live *fake
 	items := application.NewItems(memoryDrops{store}, memoryCatalog{store}, logger)
 	lobbies := application.NewLobbies(memoryLobbyRepo{store}, store, store, directory, items, fixedClock{})
 	gameImages := application.NewGameImages(memoryImages{store}, logger)
-	return transport.NewRouter(groups, invites, games, gameImages, lobbies, application.NewMemberships(memoryMemberships{store}, fixedClock{}, noSignals{}), application.NewPreferredGameRoles(memoryChoices{store}, store), items, application.NewGoals(memoryGoals{store}, items), application.NewAvatars(store, directory), live, ready, logger)
+	groupPictures := application.NewGroupPictures(store, memoryGroupPictures{store}, logger)
+	return transport.NewRouter(groups, invites, games, gameImages, groupPictures, lobbies, application.NewMemberships(memoryMemberships{store}, fixedClock{}, noSignals{}), application.NewPreferredGameRoles(memoryChoices{store}, store), items, application.NewGoals(memoryGoals{store}, items), application.NewAvatars(store, directory), live, ready, logger)
 }
 
 func call(router http.Handler, method, target string, headers map[string]string, body string) *httptest.ResponseRecorder {

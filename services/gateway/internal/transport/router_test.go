@@ -698,8 +698,30 @@ func TestGameImageUploadAndVersionReachCalendar(t *testing.T) {
 	}
 }
 
+// A group picture upload reaches calendar whole, and the version query and If-None-Match are kept, so calendar can
+// answer 304 (ADR 0031 points 3, 6).
+func TestGroupPictureUploadVersionAndETagReachCalendar(t *testing.T) {
+	s := newStubs(t)
+	handler, _ := newRouter(validSessions(), s.urls)
+	picture := bytes.Repeat([]byte{0xff}, 100<<10)
+	request := httptest.NewRequest(http.MethodPut, "/api/groups/g1/picture", bytes.NewReader(picture))
+	request.Header = cookieHeader(goodToken)
+	handler.ServeHTTP(httptest.NewRecorder(), request)
+
+	if upload := s.calendar.last(t); !bytes.Equal(upload.body, picture) {
+		t.Fatalf("calendar got %d bytes, want the whole picture", len(upload.body))
+	}
+
+	header := cookieHeader(goodToken)
+	header.Set("If-None-Match", `"abc"`)
+	send(handler, http.MethodGet, "/api/groups/g1/picture?v=abc", header)
+	if got := s.calendar.last(t); got.query != "v=abc" || got.header.Get("If-None-Match") != `"abc"` {
+		t.Fatalf("calendar got query %q and If-None-Match %q, want both kept", got.query, got.header.Get("If-None-Match"))
+	}
+}
+
 const (
-	liveKeepAlive = ": keep-alive\n\n"
+	liveKeepAlive =": keep-alive\n\n"
 	liveSignal    = "event: groupChanged\ndata: 3f1c0c2e-0000-4000-8000-000000000000\n\n"
 	// liveWriteTimeout stands in for the gateway's WriteTimeout, which the stream route clears.
 	liveWriteTimeout = 50 * time.Millisecond

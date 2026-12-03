@@ -127,6 +127,15 @@ type GameImageRepository interface {
 	Find(ctx context.Context, gameID, kind, version string) (domain.GameImage, bool, error)
 }
 
+// GroupPictureRepository stores the one picture of each group (ADR 0031 point 1). Save replaces it, or gives
+// domain.ErrGroupNotFound when no group has the ID. Delete succeeds whether or not a picture was there. Find gives false
+// when there is no picture at the version.
+type GroupPictureRepository interface {
+	Save(ctx context.Context, groupID string, picture domain.GroupPicture) error
+	Delete(ctx context.Context, groupID string) error
+	Find(ctx context.Context, groupID, version string) (domain.GroupPicture, bool, error)
+}
+
 // UserProfile is what auth tells about a user: the display name and whether auth holds a picture (ADR 0018).
 type UserProfile struct {
 	DisplayName string

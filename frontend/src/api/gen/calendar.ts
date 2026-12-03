@@ -70,6 +70,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/groups/{groupId}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the group picture
+         * @description Members only. Returns the stored bytes with the stored `Content-Type` (REQ-0032, ADR 0031). The browser revalidates on every view, so a former member gets 404 at the next view.
+         *     Every refusal is the same 404 `group_picture_not_found`, so membership is not revealed: a `groupId` in invalid form, an unknown group, a caller who is not a member, a group without a picture, or `v` missing or not the current version.
+         *     An `If-None-Match` equal to the `ETag` of the current picture gives 304 without a body.
+         */
+        get: operations["getGroupPicture"];
+        /**
+         * Upload the group picture (group admin)
+         * @description Group admins only. The body is the raw picture, at most 524288 bytes, sent with its `Content-Type` `image/png`, `image/jpeg` or `image/webp`. The picture replaces the stored one, and the group gets a new `pictureVersion`, seen at the next read of the group. The request's `Content-Type` is documentation only: the server decides the type from the bytes (PNG, JPEG or WebP). ADR 0031.
+         *     Rules in this order: a `groupId` in invalid form (404 `group_not_found`), a body that cannot be read (400 `invalid_request`), membership (404 `group_not_found`), permission (403 `not_allowed`), size (413 `image_too_large`), type (400 `invalid_image_type`).
+         */
+        put: operations["setGroupPicture"];
+        post?: never;
+        /**
+         * Remove the group picture (group admin)
+         * @description Group admins only. Idempotent: a group without a picture also gives 204 (ADR 0031).
+         *     Rules in this order: a `groupId` in invalid form (404 `group_not_found`), membership (404 `group_not_found`), permission (403 `not_allowed`).
+         */
+        delete: operations["removeGroupPicture"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/groups/{groupId}/membership": {
         parameters: {
             query?: never;
@@ -692,7 +724,7 @@ export interface components {
              * @description Machine-readable error code. The text for the user belongs to the frontend. not_found and method_not_allowed are returned by the gateway only.
              * @enum {string}
              */
-            code: "unauthenticated" | "service_unavailable" | "invalid_request" | "not_allowed" | "group_not_found" | "member_not_found" | "own_upcoming_lobbies_exist" | "invalid_group_name" | "invite_invalid" | "invalid_max_uses" | "lobby_not_found" | "lobby_in_past" | "lobby_end_not_after_start" | "lobby_too_long" | "lobby_has_ended" | "lobby_full" | "invalid_game" | "invalid_capacity" | "invalid_genre" | "invalid_mode" | "invalid_activity" | "invalid_game_role" | "invalid_role_icon" | "game_role_full" | "lobby_game_set" | "lobby_changed" | "lobby_has_more_players" | "game_taken" | "mode_taken" | "activity_taken" | "game_role_taken" | "game_not_found" | "invalid_image_type" | "image_too_large" | "game_image_not_found" | "invalid_item" | "drop_item_taken" | "item_not_found" | "avatar_not_found" | "internal_error" | "not_found" | "method_not_allowed";
+            code: "unauthenticated" | "service_unavailable" | "invalid_request" | "not_allowed" | "group_not_found" | "member_not_found" | "own_upcoming_lobbies_exist" | "invalid_group_name" | "invite_invalid" | "invalid_max_uses" | "lobby_not_found" | "lobby_in_past" | "lobby_end_not_after_start" | "lobby_too_long" | "lobby_has_ended" | "lobby_full" | "invalid_game" | "invalid_capacity" | "invalid_genre" | "invalid_mode" | "invalid_activity" | "invalid_game_role" | "invalid_role_icon" | "game_role_full" | "lobby_game_set" | "lobby_changed" | "lobby_has_more_players" | "game_taken" | "mode_taken" | "activity_taken" | "game_role_taken" | "game_not_found" | "invalid_image_type" | "image_too_large" | "game_image_not_found" | "invalid_item" | "drop_item_taken" | "item_not_found" | "avatar_not_found" | "group_picture_not_found" | "internal_error" | "not_found" | "method_not_allowed";
             /** @description Same value as `X-Request-Id` in the response. Used to match logs. */
             requestId: string;
         };
@@ -705,6 +737,8 @@ export interface components {
         };
         Group: components["schemas"]["GroupSummary"] & {
             members: components["schemas"]["Member"][];
+            /** @description Version of the group picture, the hex SHA-256 of its bytes, for the image URL `/api/groups/{groupId}/picture?v={pictureVersion}` (ADR 0031). `null` when the group has no picture. Not in `required` so that existing fixtures stay valid, but the server always sends it. */
+            pictureVersion?: string | null;
         };
         GroupOverview: components["schemas"]["GroupSummary"] & {
             /** @description Number of members of the group, the caller included. */
@@ -713,6 +747,8 @@ export interface components {
             members: components["schemas"]["UserRef"][];
             /** @description The Next lobby of the group, `null` when every lobby of the group has ended or it has none. */
             nextLobby: components["schemas"]["NextLobby"] | null;
+            /** @description Version of the group picture, the hex SHA-256 of its bytes, for the image URL `/api/groups/{groupId}/picture?v={pictureVersion}` (ADR 0031). `null` when the group has no picture. Not in `required` so that existing fixtures stay valid, but the server always sends it. */
+            pictureVersion?: string | null;
         };
         /** @description The lobby of one group that starts first (by start time, then ID) among its lobbies that have not ended. Running lobbies count, also lobbies the caller has not joined (ADR 0025). It has no lobby ID; the Group card opens the Group view. */
         NextLobby: {
@@ -1187,6 +1223,10 @@ export interface components {
         AvatarETag: string;
         /** @description `private, no-cache`: the browser revalidates on every view, so a former member gets 404 at the next view (ADR 0018). */
         AvatarCacheControl: string;
+        /** @description The version of the picture (`pictureVersion`), quoted (`"` + 64 hex characters + `"`). */
+        GroupPictureETag: string;
+        /** @description `private, no-cache`: the browser revalidates on every view, so a former member gets 404 at the next view (ADR 0031). */
+        GroupPictureCacheControl: string;
         /** @description `nosniff`. */
         NoSniff: string;
     };
@@ -1314,6 +1354,174 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             /** @description `group_not_found`: the group does not exist or the caller is not a member. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getGroupPicture: {
+        parameters: {
+            query?: {
+                /** @description The current version of the picture (`pictureVersion` of the group). A missing or older value gives `group_picture_not_found`. */
+                v?: string;
+            };
+            header?: {
+                /** @description Correlation ID (ADR 0001). A valid value is kept and passed on. A missing or invalid value is replaced by a new one. The response always contains `X-Request-Id`. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+                /** @description The `ETag` of a picture the browser already has. */
+                "If-None-Match"?: string;
+            };
+            path: {
+                /** @description The group's ID (uuid). An invalid form gives `group_picture_not_found`. */
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture as it was uploaded, with its stored `Content-Type`, one of `image/png`, `image/jpeg` and `image/webp`. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["GroupPictureETag"];
+                    "Cache-Control": components["headers"]["GroupPictureCacheControl"];
+                    "X-Content-Type-Options": components["headers"]["NoSniff"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": string;
+                };
+            };
+            /** @description The picture has not changed. No body. */
+            304: {
+                headers: {
+                    ETag: components["headers"]["GroupPictureETag"];
+                    "Cache-Control": components["headers"]["GroupPictureCacheControl"];
+                    "X-Content-Type-Options": components["headers"]["NoSniff"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description `group_picture_not_found` (see the rules above). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    setGroupPicture: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation ID (ADR 0001). A valid value is kept and passed on. A missing or invalid value is replaced by a new one. The response always contains `X-Request-Id`. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path: {
+                /** @description The group's ID. An unknown ID or an invalid format gives `group_not_found`. */
+                groupId: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/*": string;
+            };
+        };
+        responses: {
+            /** @description The picture is stored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_image_type` (the bytes are not PNG, JPEG or WebP, including an empty body) or `invalid_request` (the body could not be read). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description `not_allowed`: the caller is not a group admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `group_not_found`: the group does not exist, the caller is not a member, or the ID in the path has an invalid form. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `image_too_large`: the body has more than 524288 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    removeGroupPicture: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Correlation ID (ADR 0001). A valid value is kept and passed on. A missing or invalid value is replaced by a new one. The response always contains `X-Request-Id`. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path: {
+                /** @description The group's ID. An unknown ID or an invalid format gives `group_not_found`. */
+                groupId: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The group has no picture. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description `not_allowed`: the caller is not a group admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `group_not_found`: the group does not exist, the caller is not a member, or the ID in the path has an invalid form. */
             404: {
                 headers: {
                     [name: string]: unknown;

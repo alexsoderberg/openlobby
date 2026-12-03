@@ -39,8 +39,9 @@ func TestListGroupOverviewsSendsEveryKeyWithNullsAndFiveMembers(t *testing.T) {
 		members[i].UserID = strings.Replace(fridayID, "1", string(rune('a'+i)), 1)
 		names[members[i].UserID] = "Person " + string(rune('A'+i))
 	}
+	pictureVersion := strings.Repeat("ab", 32)
 	store := &memoryGroups{overviews: []domain.GroupOverview{
-		{Group: domain.Group{ID: fridayID, Name: "Friday"}, MemberCount: 7, Members: members,
+		{Group: domain.Group{ID: fridayID, Name: "Friday", PictureVersion: &pictureVersion}, MemberCount: 7, Members: members,
 			NextLobby: &domain.Lobby{StartsAt: clockNow, EndsAt: clockNow.Add(2 * time.Hour), PlayerCount: 1}},
 		{Group: domain.Group{ID: missingID, Name: "Sunday"}, MemberCount: 1},
 	}}
@@ -67,6 +68,12 @@ func TestListGroupOverviewsSendsEveryKeyWithNullsAndFiveMembers(t *testing.T) {
 		t.Fatalf("next lobby %v, want %v", friday["nextLobby"], wantLobby)
 	}
 	sunday := list[1]
+	if friday["pictureVersion"] != pictureVersion {
+		t.Fatalf("overview %v, want pictureVersion %s", friday, pictureVersion)
+	}
+	if version, present := sunday["pictureVersion"]; !present || version != nil {
+		t.Fatalf("overview %v, want the key pictureVersion with null (ADR 0031 point 5)", sunday)
+	}
 	if lobby, present := sunday["nextLobby"]; !present || lobby != nil {
 		t.Fatalf("overview %v, want the key nextLobby with null", sunday)
 	}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 
 	"openlobby/pkg/httpapi"
 	"openlobby/services/calendar/internal/application"
@@ -13,19 +14,20 @@ import (
 	publicapi "openlobby/services/calendar/internal/transport/gen/publicapi"
 )
 
-// setGameImagePattern is the one route whose body may be larger than httpapi.MaxBodyBytes (ADR 0026 point 9).
-const setGameImagePattern = http.MethodPut + " /api/games/{gameId}/images/{kind}"
+// uploadPatterns are the routes whose body may be larger than httpapi.MaxBodyBytes; each bounds its own read (ADR 0026
+// point 9, ADR 0031).
+var uploadPatterns = []string{http.MethodPut + " /api/games/{gameId}/images/{kind}", setGroupPicturePattern}
 
 // gameImageCacheControl is safe because the URL names the content: a new upload has a new version (ADR 0026 point 4).
 const gameImageCacheControl = "private, max-age=31536000, immutable"
 
 const noSniff = "nosniff"
 
-// limitBody applies the 16 KiB limit of ADR 0001 to every route except the image upload, which bounds its own read.
+// limitBody applies the 16 KiB limit of ADR 0001 to every route except the uploads, which bound their own read.
 func limitBody(next http.Handler) http.Handler {
 	limited := httpapi.LimitBody(next)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Pattern == setGameImagePattern {
+		if slices.Contains(uploadPatterns, r.Pattern) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -40,7 +42,7 @@ func (h publicHandler) SetGameImage(ctx context.Context, request publicapi.SetGa
 	if err := domain.CheckGameImageKind(string(request.Kind)); err != nil {
 		return publicapi.SetGameImage404JSONResponse{Error: publicErrorBody(ctx, publicapi.ErrorBodyCodeGameImageNotFound)}, nil
 	}
-	data, err := io.ReadAll(io.LimitReader(request.Body, domain.MaxGameImageBytes+1))
+	data, err := io.ReadAll(io.LimitReader(request.Body, domain.MaxImageBytes+1))
 	if err != nil {
 		return publicapi.SetGameImage400JSONResponse{Error: publicErrorBody(ctx, publicapi.ErrorBodyCodeInvalidRequest)}, nil
 	}

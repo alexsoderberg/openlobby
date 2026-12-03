@@ -115,13 +115,13 @@ func TestGameImageConstraintsAndCascade(t *testing.T) {
 		"unknown media type": {overwatchID, "logo", "image/svg+xml", version, []byte{1}},
 		"bad version":        {overwatchID, "logo", "image/png", "ABC", []byte{1}},
 		"empty image":        {overwatchID, "logo", "image/png", version, []byte{}},
-		"over the limit":     {overwatchID, "logo", "image/png", version, make([]byte, domain.MaxGameImageBytes+1)},
+		"over the limit":     {overwatchID, "logo", "image/png", version, make([]byte, domain.MaxImageBytes+1)},
 	} {
 		if _, err := store.db.ExecContext(ctx, `INSERT INTO game_images (game_id, kind, media_type, version, image) VALUES ($1, $2, $3, $4, $5)`, row...); err == nil {
 			t.Errorf("%s: stored, want a check violation", name)
 		}
 	}
-	atTheLimit := logoOf(t, append([]byte{0xff, 0xd8, 0xff}, make([]byte, domain.MaxGameImageBytes-3)...))
+	atTheLimit := logoOf(t, append([]byte{0xff, 0xd8, 0xff}, make([]byte, domain.MaxImageBytes-3)...))
 	if _, err := store.GameImages().Save(ctx, overwatchID, atTheLimit); err != nil {
 		t.Fatalf("logo at the limit: %v", err)
 	}

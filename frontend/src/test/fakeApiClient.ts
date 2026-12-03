@@ -55,6 +55,8 @@ export function fakeApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
       Promise.reject(new ApiError(404, "game_not_found")),
     ),
     removeGameImage: vi.fn(() => Promise.resolve()),
+    setGroupPicture: vi.fn(() => Promise.resolve()),
+    removeGroupPicture: vi.fn(() => Promise.resolve()),
     listGroupGames: vi.fn(() => Promise.resolve([])),
     listUpcomingLobbies: vi.fn(() => Promise.resolve([])),
     getLobby: vi.fn(() => Promise.reject(new ApiError(404, "lobby_not_found"))),

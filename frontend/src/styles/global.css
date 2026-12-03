@@ -1818,6 +1818,7 @@ a:where(:not([data-slot="button"])) {
 /* The group colour square (ADR 0028 section 5): decorative, always beside the group's name. */
 .group-swatch {
   flex: none;
+  overflow: hidden;
   width: var(--size-group-swatch);
   height: var(--size-group-swatch);
   border-radius: var(--radius-sm);
@@ -1827,6 +1828,15 @@ a:where(:not([data-slot="button"])) {
 .group-swatch--large {
   width: var(--size-group-swatch-large);
   height: var(--size-group-swatch-large);
+}
+
+/* The group picture fills the square it replaces, cropped, never stretched (ADR 0031 point 8). The colour shows
+   until it loads. */
+.group-swatch > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 /* The Group view (REQ-0029 item 5): the header across the page, then the lobbies, then the members. From 98rem the

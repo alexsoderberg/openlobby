@@ -100,6 +100,10 @@ export interface ApiClient {
   setGameImage(gameId: string, kind: GameImageKind, image: Blob): Promise<Game>;
   /** Removes the image. No image is a success. */
   removeGameImage(gameId: string, kind: GameImageKind): Promise<void>;
+  /** Stores the group's picture as it is; the server checks its type and size. The new version comes with the next read of the group (ADR 0031). */
+  setGroupPicture(groupId: string, image: Blob): Promise<void>;
+  /** Removes the group's picture. No picture is a success. */
+  removeGroupPicture(groupId: string): Promise<void>;
   /** The group's games, most used first. The free-text "Other" choice is not in the list. */
   listGroupGames(groupId: string): Promise<Game[]>;
   listUpcomingLobbies(groupId: string): Promise<Lobby[]>;
@@ -205,6 +209,11 @@ export function gameImageUrl(
   version: string,
 ): string {
   return `/api/games/${encodeURIComponent(gameId)}/images/${kind}?${new URLSearchParams({ v: version })}`;
+}
+
+/** The one place that builds a group picture's URL. The version names the bytes; the server still checks membership on every view (ADR 0031). */
+export function groupPictureUrl(groupId: string, version: string): string {
+  return `/api/groups/${encodeURIComponent(groupId)}/picture?${new URLSearchParams({ v: version })}`;
 }
 
 /** The one place that builds a person's picture URL. No version in it: the server checks the viewer each time, and the ETag keeps it cheap (ADR 0018 Amendment 2026-12-01 point 7). */

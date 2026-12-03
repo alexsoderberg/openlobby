@@ -16,11 +16,11 @@ import (
 
 // NewRouter wires the contract operations, the health endpoints and the correlation ID.
 // ready checks the service's own database (ADR 0008).
-func NewRouter(groups *application.Groups, invites *application.InviteLinks, games *application.Games, gameImages *application.GameImages, lobbies *application.Lobbies, memberships *application.Memberships, preferredGameRoles *application.PreferredGameRoles, items *application.Items, goals *application.Goals, avatars *application.Avatars, live liveSubscriber, ready func(context.Context) error, logger *slog.Logger) http.Handler {
+func NewRouter(groups *application.Groups, invites *application.InviteLinks, games *application.Games, gameImages *application.GameImages, groupPictures *application.GroupPictures, lobbies *application.Lobbies, memberships *application.Memberships, preferredGameRoles *application.PreferredGameRoles, items *application.Items, goals *application.Goals, avatars *application.Avatars, live liveSubscriber, ready func(context.Context) error, logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 	health.Register(mux, ready)
 
-	strict := publicapi.NewStrictHandlerWithOptions(publicHandler{groups: groups, invites: invites, games: games, gameImages: gameImages, lobbies: lobbies, memberships: memberships, preferredGameRoles: preferredGameRoles, items: items, goals: goals, avatars: avatars, live: live, logger: logger}, nil,
+	strict := publicapi.NewStrictHandlerWithOptions(publicHandler{groups: groups, invites: invites, games: games, gameImages: gameImages, groupPictures: groupPictures, lobbies: lobbies, memberships: memberships, preferredGameRoles: preferredGameRoles, items: items, goals: goals, avatars: avatars, live: live, logger: logger}, nil,
 		publicapi.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  httpapi.InvalidRequestHandler,
 			ResponseErrorHandlerFunc: errorHandler(logger),
@@ -48,9 +48,12 @@ var pathIDCodes = []struct {
 	{param: "gameId", code: publicapi.ErrorBodyCodeGameNotFound},
 }
 
-// getUserAvatarPattern is the one route whose malformed userId is avatar_not_found, the same answer as for no picture
-// (ADR 0018 point 3).
-const getUserAvatarPattern = http.MethodGet + " /api/users/{userId}/avatar"
+// pictureNotFoundCodes are the routes whose malformed path ID gives the same 404 as no picture, so no membership is
+// revealed (ADR 0018 point 3, ADR 0031 point 3).
+var pictureNotFoundCodes = map[string]publicapi.ErrorBodyCode{
+	http.MethodGet + " /api/users/{userId}/avatar": publicapi.ErrorBodyCodeAvatarNotFound,
+	getGroupPicturePattern:                         publicapi.ErrorBodyCodeGroupPictureNotFound,
+}
 
 // rejectMalformedPathID answers 404 with the not-found code of the resource when a path ID is not a canonical uuid.
 // The shape of the path comes before the body and the permission (ADR 0001 step 1).
@@ -59,8 +62,8 @@ func rejectMalformedPathID(next http.Handler) http.Handler {
 		for _, pathID := range pathIDCodes {
 			if value := r.PathValue(pathID.param); value != "" && !httpapi.IsUUID(value) {
 				code := pathID.code
-				if r.Pattern == getUserAvatarPattern {
-					code = publicapi.ErrorBodyCodeAvatarNotFound
+				if pictureCode, ok := pictureNotFoundCodes[r.Pattern]; ok {
+					code = pictureCode
 				}
 				httpapi.WriteError(r.Context(), w, http.StatusNotFound, string(code))
 				return
