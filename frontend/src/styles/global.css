@@ -194,12 +194,14 @@
   --z-dialog: 80;
   /* The focused skip link: the first keyboard stop, above every bar and layer. */
   --z-skip-link: 90;
-  /* Toast region (ADR 0023 point 4, REQ-0022): on phones above the floating "+", which sits above the tab bar.
-     The wide layout has neither and resets it to the 16px window margin. */
-  --toast-bottom: calc(
+  /* Phones: just above the floating "+", which sits above the tab bar. The toast region and the Create frame start here. */
+  --offset-above-fab: calc(
     var(--size-tab-bar) + env(safe-area-inset-bottom) + var(--size-plus-tab) +
       2 * var(--space-3)
   );
+  /* Toast region (ADR 0023 point 4, REQ-0022): on phones above the floating "+".
+     The wide layout has neither and resets it to the 16px window margin. */
+  --toast-bottom: var(--offset-above-fab);
   /* The toast region's width: sonner's own 356px, kept as a token so phones can cap it (REQ-0022). */
   --width-toast: 22.25rem;
   --width-dialog: min(var(--content-width), calc(100vw - var(--space-4)));
@@ -2641,15 +2643,30 @@ main:focus {
   pointer-events: auto;
 }
 
+/* Phones: above the floating "+", or above the on-screen keyboard while it is open. The visible area comes from
+   useVisualViewport (the keyboard does not shrink the layout viewport, so 100% is the whole window); without it the
+   fallbacks give the plain window. The frame is capped to that area and its card scrolls, so every field and the
+   Actions footer can be reached with the keyboard open. */
 .create-popover {
   position: fixed;
   z-index: 50;
   right: var(--space-3);
-  bottom: calc(
-    var(--size-tab-bar) + env(safe-area-inset-bottom) + var(--size-plus-tab) +
-      var(--space-3) * 2
+  bottom: max(
+    var(--offset-above-fab),
+    100% - var(--visual-viewport-bottom, 100%) + var(--space-3)
   );
   left: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  /* 100% minus the bottom above, written as a min(). */
+  max-height: calc(
+    min(
+        100% - var(--offset-above-fab),
+        var(--visual-viewport-bottom, 100%) - var(--space-3)
+      ) -
+      var(--visual-viewport-top, 0px) - env(safe-area-inset-top) -
+      var(--space-3)
+  );
   visibility: hidden;
   pointer-events: none;
   transition: visibility var(--duration-none) linear var(--duration-close);
@@ -2662,6 +2679,9 @@ main:focus {
 }
 
 .create-popover__card {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--space-4);
   background: var(--color-surface);
   border: 1px solid var(--color-rule-strong);
@@ -2689,12 +2709,24 @@ main:focus {
   inset: 0;
   width: min(var(--width-popover), calc(100vw - var(--space-3) * 2));
   height: max-content;
+  max-height: none;
   margin: auto;
 }
 
 .create-popover--centered .create-popover__card {
   max-height: calc(100dvh - var(--size-tab-bar) - var(--space-3) * 2);
-  overflow-y: auto;
+}
+
+/* Phones: centred in the visible area, so the on-screen keyboard never covers the card (see .create-popover). */
+@media (width < 47.5rem), (pointer: coarse) {
+  .create-popover.create-popover--centered {
+    top: var(--visual-viewport-top, 0);
+    bottom: calc(100% - var(--visual-viewport-bottom, 100%));
+    max-height: calc(
+      var(--visual-viewport-bottom, 100%) - var(--visual-viewport-top, 0px) -
+        var(--space-3) * 2
+    );
+  }
 }
 
 /* The Create frame's heading carries the rule of a page header (REQ-0029). */
@@ -3505,6 +3537,7 @@ main:focus {
     bottom: auto;
     left: auto;
     width: var(--width-popover);
+    max-height: none;
   }
 }
 

@@ -37,6 +37,18 @@ describe("Centred popover sharpness", () => {
       String.raw`\.create-popover--centered \.create-popover__card`,
     );
     expect(card).toMatch(/max-height:/);
-    expect(card).toMatch(/overflow-y:\s*auto/);
+    expect(declarationsFor(String.raw`\.create-popover__card`)).toMatch(
+      /overflow-y:\s*auto/,
+    );
+  });
+
+  // The on-screen keyboard shrinks only the visual viewport, so the frame is fitted to it (useVisualViewport).
+  it("keeps the phone frames inside the visible area", () => {
+    expect(declarationsFor(String.raw`\.create-popover`)).toMatch(
+      /bottom:[^;]*--visual-viewport-bottom[^;]*;[\s\S]*max-height:[^;]*--visual-viewport-top/,
+    );
+    expect(stylesheet).toMatch(
+      /\.create-popover\.create-popover--centered\s*\{\s*top:\s*var\(--visual-viewport-top/,
+    );
   });
 });
