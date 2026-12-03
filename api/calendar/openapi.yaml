@@ -9,12 +9,12 @@ info:
     Applies to all endpoints:
     - **Session:** all endpoints require the session cookie `ol_session`. No valid session, or the user identity from the gateway is missing or invalid, gives 401.
     - **Identity:** the gateway validates the session and sets `X-User-Id` and `X-User-System-Admin` on the call to `calendar`. Clients never send these headers, and the gateway removes them from client calls (ADR 0002, 0011).
-    - **Membership:** a non-member gets `404 group_not_found`, never 403, so that the existence of a group is not revealed (ADR 0004 rule 2).
+    - **Membership:** a non-member gets `404 group_not_found`, never 403, so that the existence of a group is not revealed (ADR 0004 rule 2). The one exception is `GET /api/groups/{groupId}/picture`, which gives `404 group_picture_not_found` (ADR 0031).
     - **System admin:** the role gives no right inside a group. It only gives the right to write `/api/games` (ADR 0011).
     - **Correlation ID:** `X-Request-Id` may be sent (at most 64 characters, `[A-Za-z0-9-]`). The response always contains `X-Request-Id`.
     - **Error format:** `{"error": {"code": "...", "requestId": "..."}}` (ADR 0001). The response contains no free text.
     - **Order of checks:** 1) identity (401 `unauthenticated`), 2) shape (400 `invalid_request`; an invalid uuid in a path gives the not-found code of that resource), 3) membership (404 `group_not_found`), 4) permission that does not depend on a resource (403 `not_allowed`), 5) validation of values (400 with a domain code), 6) existence (404), 7) permission on the resource (403), 8) state (409). A check that does not apply to an endpoint is skipped. ADR 0001.
-    - **Request body:** at most 16 KiB, except the game image upload (`PUT /api/games/{gameId}/images/{kind}`), which reads at most 524288 bytes (ADR 0026). A body over 16 KiB gives `400 invalid_request`. A body over 1 MiB is refused by `edge` with 413 before it reaches the service (ADR 0009). Invalid JSON, a value of the wrong JSON type, and a missing or non-RFC 3339 time all give `400 invalid_request`. A field that is not `required` may be omitted or `null` and then has the default stated on the field. Unknown fields are ignored.
+    - **Request body:** at most 16 KiB, except the game image upload (`PUT /api/games/{gameId}/images/{kind}`, ADR 0026) and the group picture upload (`PUT /api/groups/{groupId}/picture`, ADR 0031), which read at most 524288 bytes. A body over 16 KiB gives `400 invalid_request`. A body over 1 MiB is refused by `edge` with 413 before it reaches the service (ADR 0009). Invalid JSON, a value of the wrong JSON type, and a missing or non-RFC 3339 time all give `400 invalid_request`. A field that is not `required` may be omitted or `null` and then has the default stated on the field. Unknown fields are ignored.
     - **Times:** RFC 3339. Any offset is accepted; responses use UTC with Z.
     - **Names:** trimmed before validation and measured in characters (code points). A trimmed empty name is invalid (ADR 0004 rule 1). The length limits in the schema apply after trim. The server responds with the domain code (e.g. `invalid_game`) also when the length is exceeded.
     - **Invite token:** a secret. Responses that contain a token get `Cache-Control: no-store`. The token is never logged.
@@ -158,6 +158,153 @@ paths:
           $ref: '#/components/responses/ServiceUnavailable'
         '500':
           $ref: '#/components/responses/InternalError'
+
+  /api/groups/{groupId}/picture:
+    get:
+      operationId: getGroupPicture
+      tags: [Groups]
+      summary: Get the group picture
+      description: |
+        Members only. Returns the stored bytes with the stored `Content-Type` (REQ-0032, ADR 0031). The browser revalidates on every view, so a former member gets 404 at the next view.
+        Every refusal is the same 404 `group_picture_not_found`, so membership is not revealed: a `groupId` in invalid form, an unknown group, a caller who is not a member, a group without a picture, or `v` missing or not the current version.
+        An `If-None-Match` equal to the `ETag` of the current picture gives 304 without a body.
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - name: groupId
+          in: path
+          required: true
+          description: The group's ID (uuid). An invalid form gives `group_picture_not_found`.
+          schema:
+            type: string
+        - name: v
+          in: query
+          required: false
+          description: The current version of the picture (`pictureVersion` of the group). A missing or older value gives `group_picture_not_found`.
+          schema:
+            type: string
+        - name: If-None-Match
+          in: header
+          required: false
+          description: The `ETag` of a picture the browser already has.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The picture as it was uploaded, with its stored `Content-Type`, one of `image/png`, `image/jpeg` and `image/webp`.
+          headers:
+            ETag:
+              $ref: '#/components/headers/GroupPictureETag'
+            Cache-Control:
+              $ref: '#/components/headers/GroupPictureCacheControl'
+            X-Content-Type-Options:
+              $ref: '#/components/headers/NoSniff'
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        '304':
+          description: The picture has not changed. No body.
+          headers:
+            ETag:
+              $ref: '#/components/headers/GroupPictureETag'
+            Cache-Control:
+              $ref: '#/components/headers/GroupPictureCacheControl'
+            X-Content-Type-Options:
+              $ref: '#/components/headers/NoSniff'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          description: "`group_picture_not_found` (see the rules above)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      operationId: setGroupPicture
+      tags: [Groups]
+      summary: Upload the group picture (group admin)
+      description: |
+        Group admins only. The body is the raw picture, at most 524288 bytes, sent with its `Content-Type` `image/png`, `image/jpeg` or `image/webp`. The picture replaces the stored one, and the group gets a new `pictureVersion`, seen at the next read of the group. The request's `Content-Type` is documentation only: the server decides the type from the bytes (PNG, JPEG or WebP). ADR 0031.
+        Rules in this order: a `groupId` in invalid form (404 `group_not_found`), a body that cannot be read (400 `invalid_request`), membership (404 `group_not_found`), permission (403 `not_allowed`), size (413 `image_too_large`), type (400 `invalid_image_type`).
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/GroupId'
+      requestBody:
+        required: true
+        content:
+          image/*:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '204':
+          description: The picture is stored.
+        '400':
+          description: "`invalid_image_type` (the bytes are not PNG, JPEG or WebP, including an empty body) or `invalid_request` (the body could not be read)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: "`not_allowed`: the caller is not a group admin."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "`group_not_found`: the group does not exist, the caller is not a member, or the ID in the path has an invalid form."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: "`image_too_large`: the body has more than 524288 bytes."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: removeGroupPicture
+      tags: [Groups]
+      summary: Remove the group picture (group admin)
+      description: |
+        Group admins only. Idempotent: a group without a picture also gives 204 (ADR 0031).
+        Rules in this order: a `groupId` in invalid form (404 `group_not_found`), membership (404 `group_not_found`), permission (403 `not_allowed`).
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/GroupId'
+      responses:
+        '204':
+          description: The group has no picture.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: "`not_allowed`: the caller is not a group admin."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "`group_not_found`: the group does not exist, the caller is not a member, or the ID in the path has an invalid form."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /api/groups/{groupId}/membership:
     delete:
@@ -1741,6 +1888,14 @@ components:
       description: "`private, no-cache`: the browser revalidates on every view, so a former member gets 404 at the next view (ADR 0018)."
       schema:
         type: string
+    GroupPictureETag:
+      description: The version of the picture (`pictureVersion`), quoted (`"` + 64 hex characters + `"`).
+      schema:
+        type: string
+    GroupPictureCacheControl:
+      description: "`private, no-cache`: the browser revalidates on every view, so a former member gets 404 at the next view (ADR 0031)."
+      schema:
+        type: string
     NoSniff:
       description: "`nosniff`."
       schema:
@@ -1825,6 +1980,7 @@ components:
             - drop_item_taken
             - item_not_found
             - avatar_not_found
+            - group_picture_not_found
             - internal_error
             - not_found
             - method_not_allowed
@@ -1860,6 +2016,12 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/Member'
+            pictureVersion:
+              type: string
+              nullable: true
+              x-omitempty: false
+              pattern: '^[0-9a-f]{64}$'
+              description: Version of the group picture, the hex SHA-256 of its bytes, for the image URL `/api/groups/{groupId}/picture?v={pictureVersion}` (ADR 0031). `null` when the group has no picture. Not in `required` so that existing fixtures stay valid, but the server always sends it.
 
     GroupOverview:
       allOf:
@@ -1884,6 +2046,12 @@ components:
               allOf:
                 - $ref: '#/components/schemas/NextLobby'
               description: The Next lobby of the group, `null` when every lobby of the group has ended or it has none.
+            pictureVersion:
+              type: string
+              nullable: true
+              x-omitempty: false
+              pattern: '^[0-9a-f]{64}$'
+              description: Version of the group picture, the hex SHA-256 of its bytes, for the image URL `/api/groups/{groupId}/picture?v={pictureVersion}` (ADR 0031). `null` when the group has no picture. Not in `required` so that existing fixtures stay valid, but the server always sends it.
 
     NextLobby:
       type: object

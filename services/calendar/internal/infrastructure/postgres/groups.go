@@ -15,7 +15,7 @@ const listGroupsForUserSQL = `SELECT g.id, g.name FROM groups g JOIN group_membe
 const (
 	insertGroupSQL      = `INSERT INTO groups (name) VALUES ($1) RETURNING id`
 	insertMemberSQL     = `INSERT INTO group_members (group_id, user_id, role, joined_at) VALUES ($1, $2, $3, $4)`
-	selectGroupSQL      = `SELECT id, name FROM groups WHERE id = $1`
+	selectGroupSQL      = `SELECT g.id, g.name, p.version FROM groups g LEFT JOIN group_pictures p ON p.group_id = g.id WHERE g.id = $1`
 	selectMembershipSQL = `SELECT user_id, role FROM group_members WHERE group_id = $1 AND user_id = $2`
 	// Served by the primary key (group_id, user_id) (ADR 0019 Amendment 2026-12-01, point 3).
 	selectMemberIDsSQL = `SELECT user_id FROM group_members WHERE group_id = $1`
@@ -65,7 +65,7 @@ func (r groupRepo) Create(ctx context.Context, name, creatorID string, joinedAt 
 // Group returns the group, or domain.ErrGroupNotFound when it does not exist.
 func (r groupRepo) Group(ctx context.Context, groupID string) (domain.Group, error) {
 	var group domain.Group
-	err := r.s.db.QueryRowContext(ctx, selectGroupSQL, groupID).Scan(&group.ID, &group.Name)
+	err := r.s.db.QueryRowContext(ctx, selectGroupSQL, groupID).Scan(&group.ID, &group.Name, &group.PictureVersion)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return domain.Group{}, domain.ErrGroupNotFound

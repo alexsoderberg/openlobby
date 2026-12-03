@@ -76,6 +76,21 @@ export const en = {
 
   groupLoading: "Loading the group.",
   membersHeading: "Members",
+  groupPictureHeading: "Group picture",
+  groupPictureHint:
+    "PNG, JPEG or WebP, at most 512 KiB. The picture is saved as soon as you choose it. Members see it on the group list and at the top of this page.",
+  groupPictureChoose: "Choose picture",
+  groupPictureChange: "Change picture",
+  groupPictureRemove: "Remove picture",
+  groupPictureSaving: "Saving the picture.",
+  groupPictureSaved: "Picture saved.",
+  groupPictureRemoved: "Picture removed.",
+  groupPictureRemoveHeading: (group: string) =>
+    `Remove the picture of ${group}?`,
+  groupPictureRemoveConfirm:
+    "The group shows its colour square again. You can choose a new picture at any time.",
+  groupPictureRemoveSubmit: "Yes, remove picture",
+  groupPictureRemoveKeep: "Keep picture",
   // A neutral label in a member's row of the Member list (REQ-0029 item 5).
   groupAdminMarker: "Admin",
   makeAdmin: "Make group admin",
@@ -608,6 +623,7 @@ export const en = {
     drop_item_taken: "This item is already on the drop list of this activity.",
     item_not_found: "No item with this ID was found.",
     avatar_not_found: "This picture is not available.",
+    group_picture_not_found: "This group picture is not available.",
   } satisfies Record<ApiErrorCode, string>,
 };
 

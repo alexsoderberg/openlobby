@@ -220,7 +220,8 @@ func serve(logger *slog.Logger) error {
 	lobbies := application.NewLobbies(application.SignalAfterCommit[application.LobbyTx](store.Lobbies(), notifier), store.Lobbies(), store.Games(), directory, items, clock)
 	gameImages := application.NewGameImages(store.GameImages(), logger)
 	goals := application.NewGoals(store.Goals(), items)
-	handler := transport.NewRouter(groups, invites, games, gameImages, lobbies, application.NewMemberships(store.Memberships(), clock, notifier), application.NewPreferredGameRoles(store.PreferredGameRoles(), store.Games()), items, goals, application.NewAvatars(repo, directory), hub, store.Ping, logger)
+	groupPictures := application.NewGroupPictures(repo, store.GroupPictures(), logger)
+	handler := transport.NewRouter(groups, invites, games, gameImages, groupPictures, lobbies, application.NewMemberships(store.Memberships(), clock, notifier), application.NewPreferredGameRoles(store.PreferredGameRoles(), store.Games()), items, goals, application.NewAvatars(repo, directory), hub, store.Ping, logger)
 	return listen(ctx, logger, cfg.httpAddr, handler)
 }
 

@@ -30,6 +30,7 @@ const (
 	ErrorBodyCodeGameRoleTaken           ErrorBodyCode = "game_role_taken"
 	ErrorBodyCodeGameTaken               ErrorBodyCode = "game_taken"
 	ErrorBodyCodeGroupNotFound           ErrorBodyCode = "group_not_found"
+	ErrorBodyCodeGroupPictureNotFound    ErrorBodyCode = "group_picture_not_found"
 	ErrorBodyCodeImageTooLarge           ErrorBodyCode = "image_too_large"
 	ErrorBodyCodeInternalError           ErrorBodyCode = "internal_error"
 	ErrorBodyCodeInvalidActivity         ErrorBodyCode = "invalid_activity"
@@ -85,6 +86,8 @@ func (e ErrorBodyCode) Valid() bool {
 	case ErrorBodyCodeGameTaken:
 		return true
 	case ErrorBodyCodeGroupNotFound:
+		return true
+	case ErrorBodyCodeGroupPictureNotFound:
 		return true
 	case ErrorBodyCodeImageTooLarge:
 		return true
@@ -533,6 +536,9 @@ type Group struct {
 
 	// Name Group name, 1–50 characters after trim.
 	Name GroupName `json:"name"`
+
+	// PictureVersion Version of the group picture, the hex SHA-256 of its bytes, for the image URL `/api/groups/{groupId}/picture?v={pictureVersion}` (ADR 0031). `null` when the group has no picture. Not in `required` so that existing fixtures stay valid, but the server always sends it.
+	PictureVersion *string `json:"pictureVersion"`
 }
 
 // GroupName Group name, 1–50 characters after trim.
@@ -553,6 +559,9 @@ type GroupOverview struct {
 
 	// NextLobby The Next lobby of the group, `null` when every lobby of the group has ended or it has none.
 	NextLobby *NextLobby `json:"nextLobby"`
+
+	// PictureVersion Version of the group picture, the hex SHA-256 of its bytes, for the image URL `/api/groups/{groupId}/picture?v={pictureVersion}` (ADR 0031). `null` when the group has no picture. Not in `required` so that existing fixtures stay valid, but the server always sends it.
+	PictureVersion *string `json:"pictureVersion"`
 }
 
 // GroupSummary defines model for GroupSummary.
@@ -1124,6 +1133,30 @@ type LeaveGroupParams struct {
 	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
 }
 
+// RemoveGroupPictureParams defines parameters for RemoveGroupPicture.
+type RemoveGroupPictureParams struct {
+	// XRequestId Correlation ID (ADR 0001). A valid value is kept and passed on. A missing or invalid value is replaced by a new one. The response always contains `X-Request-Id`.
+	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
+}
+
+// GetGroupPictureParams defines parameters for GetGroupPicture.
+type GetGroupPictureParams struct {
+	// V The current version of the picture (`pictureVersion` of the group). A missing or older value gives `group_picture_not_found`.
+	V *string `form:"v,omitempty" json:"v,omitempty"`
+
+	// XRequestId Correlation ID (ADR 0001). A valid value is kept and passed on. A missing or invalid value is replaced by a new one. The response always contains `X-Request-Id`.
+	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
+
+	// IfNoneMatch The `ETag` of a picture the browser already has.
+	IfNoneMatch *string `json:"If-None-Match,omitempty"`
+}
+
+// SetGroupPictureParams defines parameters for SetGroupPicture.
+type SetGroupPictureParams struct {
+	// XRequestId Correlation ID (ADR 0001). A valid value is kept and passed on. A missing or invalid value is replaced by a new one. The response always contains `X-Request-Id`.
+	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
+}
+
 // GetInviteParams defines parameters for GetInvite.
 type GetInviteParams struct {
 	// XRequestId Correlation ID (ADR 0001). A valid value is kept and passed on. A missing or invalid value is replaced by a new one. The response always contains `X-Request-Id`.
@@ -1309,6 +1342,15 @@ type ServerInterface interface {
 	// LeaveGroup Leave group
 	// (DELETE /api/groups/{groupId}/membership)
 	LeaveGroup(w http.ResponseWriter, r *http.Request, groupId GroupId, params LeaveGroupParams)
+	// RemoveGroupPicture Remove the group picture (group admin)
+	// (DELETE /api/groups/{groupId}/picture)
+	RemoveGroupPicture(w http.ResponseWriter, r *http.Request, groupId GroupId, params RemoveGroupPictureParams)
+	// GetGroupPicture Get the group picture
+	// (GET /api/groups/{groupId}/picture)
+	GetGroupPicture(w http.ResponseWriter, r *http.Request, groupId string, params GetGroupPictureParams)
+	// SetGroupPicture Upload the group picture (group admin)
+	// (PUT /api/groups/{groupId}/picture)
+	SetGroupPicture(w http.ResponseWriter, r *http.Request, groupId GroupId, params SetGroupPictureParams)
 	// GetInvite Show group ID, name and membership for invite link
 	// (GET /api/invites/{token})
 	GetInvite(w http.ResponseWriter, r *http.Request, token InviteToken, params GetInviteParams)
@@ -2997,6 +3039,188 @@ func (siw *ServerInterfaceWrapper) LeaveGroup(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// RemoveGroupPicture operation middleware
+func (siw *ServerInterfaceWrapper) RemoveGroupPicture(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "groupId" -------------
+	var groupId GroupId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "groupId", r.PathValue("groupId"), &groupId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RemoveGroupPictureParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Request-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Request-Id")]; found {
+		var XRequestId RequestIdHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Request-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", valueList[0], &XRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Request-Id", Err: err})
+			return
+		}
+
+		params.XRequestId = &XRequestId
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveGroupPicture(w, r, groupId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetGroupPicture operation middleware
+func (siw *ServerInterfaceWrapper) GetGroupPicture(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "groupId" -------------
+	var groupId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "groupId", r.PathValue("groupId"), &groupId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetGroupPictureParams
+
+	// ------------- Optional query parameter "v" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "v", r.URL.Query(), &params.V, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "v"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "v", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Request-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Request-Id")]; found {
+		var XRequestId RequestIdHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Request-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", valueList[0], &XRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Request-Id", Err: err})
+			return
+		}
+
+		params.XRequestId = &XRequestId
+
+	}
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGroupPicture(w, r, groupId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetGroupPicture operation middleware
+func (siw *ServerInterfaceWrapper) SetGroupPicture(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "groupId" -------------
+	var groupId GroupId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "groupId", r.PathValue("groupId"), &groupId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SetGroupPictureParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Request-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Request-Id")]; found {
+		var XRequestId RequestIdHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Request-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", valueList[0], &XRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Request-Id", Err: err})
+			return
+		}
+
+		params.XRequestId = &XRequestId
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetGroupPicture(w, r, groupId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetInvite operation middleware
 func (siw *ServerInterfaceWrapper) GetInvite(w http.ResponseWriter, r *http.Request) {
 
@@ -3622,6 +3846,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/groups", wrapper.CreateGroup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/group-overviews", wrapper.ListGroupOverviews)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/groups/{groupId}", wrapper.GetGroup)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/groups/{groupId}/picture", wrapper.RemoveGroupPicture)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/groups/{groupId}/picture", wrapper.GetGroupPicture)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/groups/{groupId}/picture", wrapper.SetGroupPicture)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/groups/{groupId}/membership", wrapper.LeaveGroup)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/groups/{groupId}/admins/{userId}", wrapper.MakeGroupAdmin)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/groups/{groupId}/invite-links", wrapper.ListInviteLinks)
@@ -6508,6 +6735,336 @@ func (response LeaveGroup503JSONResponse) VisitLeaveGroupResponse(w http.Respons
 	return err
 }
 
+type RemoveGroupPictureRequestObject struct {
+	GroupId GroupId `json:"groupId"`
+	Params  RemoveGroupPictureParams
+}
+
+type RemoveGroupPictureResponseObject interface {
+	VisitRemoveGroupPictureResponse(w http.ResponseWriter) error
+}
+
+type RemoveGroupPicture204Response struct {
+}
+
+func (response RemoveGroupPicture204Response) VisitRemoveGroupPictureResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveGroupPicture401JSONResponse struct{ UnauthenticatedJSONResponse }
+
+func (response RemoveGroupPicture401JSONResponse) VisitRemoveGroupPictureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveGroupPicture403JSONResponse ErrorResponse
+
+func (response RemoveGroupPicture403JSONResponse) VisitRemoveGroupPictureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveGroupPicture404JSONResponse ErrorResponse
+
+func (response RemoveGroupPicture404JSONResponse) VisitRemoveGroupPictureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveGroupPicture500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response RemoveGroupPicture500JSONResponse) VisitRemoveGroupPictureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveGroupPicture503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response RemoveGroupPicture503JSONResponse) VisitRemoveGroupPictureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGroupPictureRequestObject struct {
+	GroupId string `json:"groupId"`
+	Params  GetGroupPictureParams
+}
+
+type GetGroupPictureResponseObject interface {
+	VisitGetGroupPictureResponse(w http.ResponseWriter) error
+}
+
+type GetGroupPicture200ResponseHeaders struct {
+	CacheControl        *string
+	ETag                *string
+	XContentTypeOptions *string
+}
+
+type GetGroupPicture200ImageResponse struct {
+	Body          io.Reader
+	Headers       GetGroupPicture200ResponseHeaders
+	ContentType   string
+	ContentLength int64
+}
+
+func (response GetGroupPicture200ImageResponse) VisitGetGroupPictureResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", response.ContentType)
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		w.Header().Set("X-Content-Type-Options", fmt.Sprint(*response.Headers.XContentTypeOptions))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetGroupPicture304ResponseHeaders struct {
+	CacheControl        *string
+	ETag                *string
+	XContentTypeOptions *string
+}
+
+type GetGroupPicture304Response struct {
+	Headers GetGroupPicture304ResponseHeaders
+}
+
+func (response GetGroupPicture304Response) VisitGetGroupPictureResponse(w http.ResponseWriter) error {
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		w.Header().Set("X-Content-Type-Options", fmt.Sprint(*response.Headers.XContentTypeOptions))
+	}
+	w.WriteHeader(304)
+	return nil
+}
+
+type GetGroupPicture401JSONResponse struct{ UnauthenticatedJSONResponse }
+
+func (response GetGroupPicture401JSONResponse) VisitGetGroupPictureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGroupPicture404JSONResponse ErrorResponse
+
+func (response GetGroupPicture404JSONResponse) VisitGetGroupPictureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGroupPicture500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetGroupPicture500JSONResponse) VisitGetGroupPictureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGroupPicture503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response GetGroupPicture503JSONResponse) VisitGetGroupPictureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGroupPictureRequestObject struct {
+	GroupId     GroupId `json:"groupId"`
+	Params      SetGroupPictureParams
+	ContentType string
+	Body        io.Reader
+}
+
+type SetGroupPictureResponseObject interface {
+	VisitSetGroupPictureResponse(w http.ResponseWriter) error
+}
+
+type SetGroupPicture204Response struct {
+}
+
+func (response SetGroupPicture204Response) VisitSetGroupPictureResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetGroupPicture400JSONResponse ErrorResponse
+
+func (response SetGroupPicture400JSONResponse) VisitSetGroupPictureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGroupPicture401JSONResponse struct{ UnauthenticatedJSONResponse }
+
+func (response SetGroupPicture401JSONResponse) VisitSetGroupPictureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGroupPicture403JSONResponse ErrorResponse
+
+func (response SetGroupPicture403JSONResponse) VisitSetGroupPictureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGroupPicture404JSONResponse ErrorResponse
+
+func (response SetGroupPicture404JSONResponse) VisitSetGroupPictureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGroupPicture413JSONResponse ErrorResponse
+
+func (response SetGroupPicture413JSONResponse) VisitSetGroupPictureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGroupPicture500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response SetGroupPicture500JSONResponse) VisitSetGroupPictureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGroupPicture503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response SetGroupPicture503JSONResponse) VisitSetGroupPictureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetInviteRequestObject struct {
 	Token  InviteToken `json:"token"`
 	Params GetInviteParams
@@ -7475,6 +8032,15 @@ type StrictServerInterface interface {
 	// LeaveGroup Leave group
 	// (DELETE /api/groups/{groupId}/membership)
 	LeaveGroup(ctx context.Context, request LeaveGroupRequestObject) (LeaveGroupResponseObject, error)
+	// RemoveGroupPicture Remove the group picture (group admin)
+	// (DELETE /api/groups/{groupId}/picture)
+	RemoveGroupPicture(ctx context.Context, request RemoveGroupPictureRequestObject) (RemoveGroupPictureResponseObject, error)
+	// GetGroupPicture Get the group picture
+	// (GET /api/groups/{groupId}/picture)
+	GetGroupPicture(ctx context.Context, request GetGroupPictureRequestObject) (GetGroupPictureResponseObject, error)
+	// SetGroupPicture Upload the group picture (group admin)
+	// (PUT /api/groups/{groupId}/picture)
+	SetGroupPicture(ctx context.Context, request SetGroupPictureRequestObject) (SetGroupPictureResponseObject, error)
 	// GetInvite Show group ID, name and membership for invite link
 	// (GET /api/invites/{token})
 	GetInvite(ctx context.Context, request GetInviteRequestObject) (GetInviteResponseObject, error)
@@ -8433,6 +8999,90 @@ func (sh *strictHandler) LeaveGroup(w http.ResponseWriter, r *http.Request, grou
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(LeaveGroupResponseObject); ok {
 		if err := validResponse.VisitLeaveGroupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveGroupPicture operation middleware
+func (sh *strictHandler) RemoveGroupPicture(w http.ResponseWriter, r *http.Request, groupId GroupId, params RemoveGroupPictureParams) {
+	var request RemoveGroupPictureRequestObject
+
+	request.GroupId = groupId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RemoveGroupPicture(ctx, request.(RemoveGroupPictureRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveGroupPicture")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveGroupPictureResponseObject); ok {
+		if err := validResponse.VisitRemoveGroupPictureResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetGroupPicture operation middleware
+func (sh *strictHandler) GetGroupPicture(w http.ResponseWriter, r *http.Request, groupId string, params GetGroupPictureParams) {
+	var request GetGroupPictureRequestObject
+
+	request.GroupId = groupId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetGroupPicture(ctx, request.(GetGroupPictureRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetGroupPicture")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetGroupPictureResponseObject); ok {
+		if err := validResponse.VisitGetGroupPictureResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetGroupPicture operation middleware
+func (sh *strictHandler) SetGroupPicture(w http.ResponseWriter, r *http.Request, groupId GroupId, params SetGroupPictureParams) {
+	var request SetGroupPictureRequestObject
+
+	request.GroupId = groupId
+	request.Params = params
+	request.ContentType = r.Header.Get("Content-Type")
+
+	request.Body = r.Body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SetGroupPicture(ctx, request.(SetGroupPictureRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetGroupPicture")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetGroupPictureResponseObject); ok {
+		if err := validResponse.VisitSetGroupPictureResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

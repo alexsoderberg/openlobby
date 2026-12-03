@@ -13,9 +13,9 @@ const (
 	// The caller's groups with the member count and the next lobby (ADR 0025 point 3a). The member count reads the prefix
 	// group_id of the primary key; the lateral join probes lobbies_group_id_game_id_idx per group. A group without a
 	// next lobby gets NULLs. The genre is joined from games like selectLobbiesSQL.
-	selectOverviewsSQL = `SELECT g.id, g.name, (SELECT count(*) FROM group_members c WHERE c.group_id = g.id),
+	selectOverviewsSQL = `SELECT g.id, g.name, gp.version, (SELECT count(*) FROM group_members c WHERE c.group_id = g.id),
 		n.game_name, n.mode_name, n.activity_name, n.genre, n.starts_at, n.ends_at, n.player_count, n.max_players
-		FROM group_members m JOIN groups g ON g.id = m.group_id
+		FROM group_members m JOIN groups g ON g.id = m.group_id LEFT JOIN group_pictures gp ON gp.group_id = g.id
 		LEFT JOIN LATERAL (
 			SELECT l.game_name, l.mode_name, l.activity_name, gm.genre, l.starts_at, l.ends_at, l.max_players,
 				(SELECT count(*) FROM lobby_players p WHERE p.lobby_id = l.id) AS player_count
@@ -72,7 +72,7 @@ func scanOverview(rows *sql.Rows) (domain.GroupOverview, error) {
 	var lobby domain.Lobby
 	var startsAt, endsAt *time.Time
 	var playerCount *int
-	err := rows.Scan(&overview.Group.ID, &overview.Group.Name, &overview.MemberCount,
+	err := rows.Scan(&overview.Group.ID, &overview.Group.Name, &overview.Group.PictureVersion, &overview.MemberCount,
 		&lobby.GameName, &lobby.ModeName, &lobby.ActivityName, &lobby.GameGenre, &startsAt, &endsAt, &playerCount, &lobby.MaxPlayers)
 	if err != nil || startsAt == nil {
 		return overview, err

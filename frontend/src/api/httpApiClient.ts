@@ -107,6 +107,24 @@ export function createHttpApiClient(
         }),
       );
     },
+    setGroupPicture: async (groupId, image) => {
+      await receive(
+        http.PUT("/api/groups/{groupId}/picture", {
+          params: { path: { groupId } },
+          // The contract types a binary body as string; the Blob is sent as it is, not as JSON.
+          body: image as unknown as string,
+          bodySerializer: (body) => body,
+          headers: { "Content-Type": image.type || BINARY_TYPE },
+        }),
+      );
+    },
+    removeGroupPicture: async (groupId) => {
+      await receive(
+        http.DELETE("/api/groups/{groupId}/picture", {
+          params: { path: { groupId } },
+        }),
+      );
+    },
     listGroupGames: async (groupId) =>
       bodyOf(
         await receive(

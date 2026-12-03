@@ -95,9 +95,9 @@ func TestSetGameImageRefusals(t *testing.T) {
 	}{
 		{name: "malformed game ID", path: gameRoot + "/not-a-uuid/images/logo", headers: asAdminUser(alexID), body: pngOf(10), wantStatus: http.StatusNotFound, wantCode: "game_not_found"},
 		{name: "unknown kind", path: gamePath + "/images/banner", headers: asAdminUser(alexID), body: pngOf(10), wantStatus: http.StatusNotFound, wantCode: "game_image_not_found"},
-		{name: "non-admin with a too large body", path: logoPath, headers: asUser(alexID), body: pngOf(domain.MaxGameImageBytes + 1), wantStatus: http.StatusForbidden, wantCode: "not_allowed"},
-		{name: "one byte over the limit", path: logoPath, headers: asAdminUser(alexID), body: pngOf(domain.MaxGameImageBytes + 1), wantStatus: http.StatusRequestEntityTooLarge, wantCode: "image_too_large"},
-		{name: "far over the limit", path: logoPath, headers: asAdminUser(alexID), body: pngOf(domain.MaxGameImageBytes * 2), wantStatus: http.StatusRequestEntityTooLarge, wantCode: "image_too_large"},
+		{name: "non-admin with a too large body", path: logoPath, headers: asUser(alexID), body: pngOf(domain.MaxImageBytes + 1), wantStatus: http.StatusForbidden, wantCode: "not_allowed"},
+		{name: "one byte over the limit", path: logoPath, headers: asAdminUser(alexID), body: pngOf(domain.MaxImageBytes + 1), wantStatus: http.StatusRequestEntityTooLarge, wantCode: "image_too_large"},
+		{name: "far over the limit", path: logoPath, headers: asAdminUser(alexID), body: pngOf(domain.MaxImageBytes * 2), wantStatus: http.StatusRequestEntityTooLarge, wantCode: "image_too_large"},
 		{name: "text named as png", path: logoPath, headers: asAdminUser(alexID), body: "<svg></svg>", wantStatus: http.StatusBadRequest, wantCode: "invalid_image_type"},
 		{name: "empty body", path: logoPath, headers: asAdminUser(alexID), body: "", wantStatus: http.StatusBadRequest, wantCode: "invalid_image_type"},
 		{name: "unknown game", path: gameRoot + "/" + missingID + "/images/logo", headers: asAdminUser(alexID), body: pngOf(10), wantStatus: http.StatusNotFound, wantCode: "game_not_found"},

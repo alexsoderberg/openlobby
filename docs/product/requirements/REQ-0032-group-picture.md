@@ -26,7 +26,7 @@ Setting and replacing:
 - Given that I upload a picture, when I choose a file, then no picture is fetched from Discord or from any other source. Only an upload is possible (DECISION, user, 2026-12-03; REQ-0016 excludes server icons).
 
 Removing:
-- Given that I am a group admin and the group has a picture, when I remove it, then the group shows no picture again and the Group list and Group view show the colour square with the group's initials as today.
+- Given that I am a group admin and the group has a picture, when I remove it, then the group shows no picture again and the Group list and Group view show the plain colour square, as today, with no initials.
 - Given that a group has no picture, when its Group list card or Group view header is shown, then they look exactly as before this requirement (DECISION, user, 2026-12-03, "your recommendation stands" as ASSUMPTION: the same look as today).
 
 Where it is shown:
@@ -47,7 +47,7 @@ Pictures in a list:
 
 Accessibility:
 - Given that the picture is shown, when I use a keyboard, then the picture is not a separate focus stop, and the card or header keeps its focus state (REQ-0024, REQ-0029 item 12).
-- Given that the picture cannot be loaded, when the page is shown, then the group's colour square with its initials is shown instead, no error is shown and the rest of the page works (REQ-0016 rule for pictures).
+- Given that the picture cannot be loaded, when the page is shown, then the group's plain colour square is shown instead, with no initials, no error is shown and the rest of the page works (REQ-0016 rule for pictures).
 
 ## Out of scope
 - Showing the picture in running order blocks, the legend, Home, Next up, the Top bar, the Member list, the Group feed, the lobby page or the invite page (DECISION, user, 2026-12-03).
@@ -68,5 +68,5 @@ Accessibility:
 ## Open questions
 - ASSUMPTION: where the control to set or remove the picture sits in the Group view (the UI expert decides within the criteria).
 - ASSUMPTION: the error code for a picture that is not found (`group_picture_not_found`) and the route are the architect's decision (ADR needed: a new table in calendar and a non-member 404 rule, which differs from ADR 0026's public game art).
-- ASSUMPTION: the user's "no picture" look is today's look (the square with initials), as stated in the decision.
+- DECISION, user, 2026-12-03: the fallback, both for a group without a picture and for a picture that cannot be loaded, is the plain colour square as today, with no initials.
 - Priority Could is the product owner's proposal; the user may change it.

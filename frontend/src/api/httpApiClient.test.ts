@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, gameImageUrl, itemIconUrl, type ApiClient } from "./client";
+import {
+  ApiError,
+  gameImageUrl,
+  groupPictureUrl,
+  itemIconUrl,
+  type ApiClient,
+} from "./client";
 import { createHttpApiClient } from "./httpApiClient";
 
 const BASE_URL = "http://gateway.test";
@@ -35,6 +41,8 @@ const failingCalls: Array<[string, (api: ApiClient) => Promise<unknown>]> = [
   ["deleteGame", (api) => api.deleteGame("g1")],
   ["setGameImage", (api) => api.setGameImage("g1", "logo", new Blob(["x"]))],
   ["removeGameImage", (api) => api.removeGameImage("g1", "logo")],
+  ["setGroupPicture", (api) => api.setGroupPicture("g1", new Blob(["x"]))],
+  ["removeGroupPicture", (api) => api.removeGroupPicture("g1")],
   ["listGroupGames", (api) => api.listGroupGames("g1")],
   ["listUpcomingLobbies", (api) => api.listUpcomingLobbies("g1")],
   ["getLobby", (api) => api.getLobby("g1", "l1")],
@@ -225,6 +233,35 @@ describe("createHttpApiClient", () => {
 
   it("builds the item icon URL on our own origin", () => {
     expect(itemIconUrl(19019)).toBe("/api/items/19019/icon");
+  });
+
+  it("builds the group picture URL with its version", () => {
+    expect(groupPictureUrl("g1", "abc")).toBe("/api/groups/g1/picture?v=abc");
+  });
+
+  it("puts the group picture's raw bytes with their type, and deletes it, at the picture's address", async () => {
+    const sent: Request[] = [];
+    const fetchImpl = vi.fn<typeof fetch>(async (input) => {
+      sent.push(new Request(input));
+      return new Response(null, { status: 204 });
+    });
+    const api = createHttpApiClient(fetchImpl, BASE_URL);
+    const image = new File([new Uint8Array([0xff, 0xd8])], "crew.jpg", {
+      type: "image/jpeg",
+    });
+
+    await expect(api.setGroupPicture("g1", image)).resolves.toBeUndefined();
+    await expect(api.removeGroupPicture("g1")).resolves.toBeUndefined();
+
+    expect(sent.map((request) => request.method)).toEqual(["PUT", "DELETE"]);
+    expect(sent.map((request) => new URL(request.url).pathname)).toEqual([
+      "/api/groups/g1/picture",
+      "/api/groups/g1/picture",
+    ]);
+    expect(sent[0].headers.get("Content-Type")).toBe("image/jpeg");
+    expect(new Uint8Array(await sent[0].arrayBuffer())).toEqual(
+      new Uint8Array([0xff, 0xd8]),
+    );
   });
 
   it("builds the game image URL with its version", () => {
