@@ -39,8 +39,8 @@ nginx-test: dev-certs
 	$(EDGE_PI_RUN) nginx -t
 	docker run --rm -v "$(CURDIR)/infra/frontend/nginx.conf:/etc/nginx/nginx.conf:ro" nginx:1.31.2-alpine nginx -t
 	# Trust boundary (ADR 0009 amendment): the real client address is read only in the Pi render; both renders forward the protocol.
-	pi=$$($(EDGE_PI_RUN) nginx -T) && echo "$$pi" | grep -q '^ *set_real_ip_from 10.231.0.1;' && echo "$$pi" | grep -q 'proxy_set_header X-Forwarded-Proto https;'
-	default=$$($(COMPOSE_DEV) run -T --rm --no-deps edge nginx -T) && ! echo "$$default" | grep -q 'set_real_ip_from' && echo "$$default" | grep -q 'proxy_set_header X-Forwarded-Proto https;'
+	pi=$$($(EDGE_PI_RUN) nginx -T) && echo "$$pi" | grep -q '^ *set_real_ip_from 10.231.0.1;' && echo "$$pi" | grep -q 'proxy_set_header X-Forwarded-Proto https;' && live=$$(echo "$$pi" | sed -n '/location = \/api\/live-updates/,/^ *}/p') && echo "$$live" | grep -q 'proxy_buffering off;' && ! echo "$$live" | grep -q 'proxy_set_header'
+	default=$$($(COMPOSE_DEV) run -T --rm --no-deps edge nginx -T) && ! echo "$$default" | grep -q 'set_real_ip_from' && echo "$$default" | grep -q 'proxy_set_header X-Forwarded-Proto https;' && live=$$(echo "$$default" | sed -n '/location = \/api\/live-updates/,/^ *}/p') && echo "$$live" | grep -q 'proxy_buffering off;' && ! echo "$$live" | grep -q 'proxy_set_header'
 
 smoke: dev-certs
 	bash infra/smoke-test.sh
