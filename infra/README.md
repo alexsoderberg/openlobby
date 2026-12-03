@@ -44,6 +44,16 @@ When the host already runs nginx for other apps on ports 80 and 443, the host st
        listen 80;
        server_name <subdomain>;
 
+       # Live updates (ADR 0019): unbuffered. Connection "" stays because this location sets Host and X-Forwarded-For itself, so the lines stay together.
+       location = /api/live-updates {
+           proxy_pass http://127.0.0.1:8088;
+           proxy_set_header Host $host;
+           proxy_set_header X-Forwarded-For $remote_addr;
+           proxy_set_header Connection "";
+           proxy_http_version 1.1;
+           proxy_buffering off;
+       }
+
        location / {
            proxy_pass http://127.0.0.1:8088;
            proxy_set_header Host $host;
@@ -52,7 +62,7 @@ When the host already runs nginx for other apps on ports 80 and 443, the host st
    }
    ```
 
-   Check and reload: `sudo nginx -t && sudo systemctl reload nginx`.
+   Check and reload: `sudo nginx -t && sudo systemctl reload nginx`. If this port 80 block was in place before the live-updates location was added, add that location to it now.
 
 2. Set `DISCORD_REDIRECT_URI=https://<subdomain>/api/auth/callback` in `infra/.env`, and register the same URI in the Discord application used for production.
 3. Start the stack. If it ever ran without the overlay, first remove its network, which has no pinned subnet: `docker compose -p openlobby -f infra/compose.yaml down` and `docker network rm openlobby_public`. Then run `docker compose -f infra/compose.yaml -f infra/compose.pi.yaml up -d --build --wait`. A stack started before the gateway was pinned must run `docker compose -p openlobby -f infra/compose.yaml -f infra/compose.pi.yaml down` and then the `up` above, so that the network is recreated; volumes and data are kept.
@@ -62,7 +72,7 @@ When the host already runs nginx for other apps on ports 80 and 443, the host st
    - `docker network inspect openlobby_public --format '{{range .IPAM.Config}}{{.Gateway}}{{end}}'` must print `10.231.0.1`.
    - `docker compose -f infra/compose.yaml -f infra/compose.pi.yaml logs edge` must show the caller's IP in the first field of each line, not `10.231.0.1`. If it shows `10.231.0.1`, the real-IP settings do not work and the login limit is shared by everyone.
 
-The live-updates location (`proxy_buffering off`, HTTP/1.1) is not added yet; add it to the host block when the gateway route ships (ADR 0019).
+Live updates (ADR 0019): the `location = /api/live-updates` of step 1 must also be in the 443 block that certbot wrote, or the host nginx buffers the stream and updates do not arrive. Certbot copies it with the other locations; if `sudo grep -n live-updates /etc/nginx/sites-enabled/*` finds it only in the port 80 block, paste the same location into the 443 block, then check and reload.
 
 Edge trusts `X-Forwarded-For` only from `10.231.0.1`, the bridge gateway of the pinned `public` subnet in `compose.pi.yaml`, so login rate limits apply per person. The host nginx replaces the header with `$remote_addr`, so a client cannot choose its address. Any process on the Pi can reach `127.0.0.1:8088` and so set the client address that the login limit uses. This is accepted because the Pi and its apps belong to the owner. Change the subnet and `TRUSTED_PROXY_ADDRESS` together if it overlaps the home LAN. The default setup (`compose.yaml` alone) trusts no forwarded header.
 
