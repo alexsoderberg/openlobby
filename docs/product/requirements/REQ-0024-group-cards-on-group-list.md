@@ -77,7 +77,7 @@ Navigation and accessibility:
 
 ## Out of scope
 - Member names, the member list, and player names on a card.
-- A group picture or the group's icon on a card. Groups keep their generated initials (REQ-0012, REQ-0016); no icon is added by this requirement.
+- A group picture on a card when the group has none: such a card keeps the group's square with its initials. The picture itself is REQ-0032 (see the Amendment 2026-12-03).
 - A countdown on a card.
 - More than one lobby per group, and the full list of upcoming lobbies of a group (F-004, Group view).
 - Sorting by the user's choice, pinning, hiding or filtering groups.
@@ -97,6 +97,9 @@ Navigation and accessibility:
 
 ## Amendment 2026-11-18 (REQ-0028, items 1 and 2)
 DECISION, user, 2026-11-18. A Group card has no gold wash behind it, and its lobby line has no genre accent stripe. The genre icon, the genre name and the tint or pattern of the lobby line stay. Member counts are in the text colour with tabular figures. See REQ-0028. Implemented 2026-11-18 (PR #145).
+
+## Amendment 2026-12-03 (REQ-0032, group picture)
+DECISION, user, 2026-12-03. A card shows the group's picture in place of the group's square, when the group has a picture (REQ-0032, F-047). Without a picture the card is unchanged. The name stays as text beside the picture. The out-of-scope line "A group picture ... on a card" is amended to match.
 
 ## Open questions
 None. All nine questions are answered (see Decisions). Items marked ASSUMPTION are for the UI expert and the architect to settle within the criteria.

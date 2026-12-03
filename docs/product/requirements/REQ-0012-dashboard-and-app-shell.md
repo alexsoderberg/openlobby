@@ -191,6 +191,9 @@ Status stays Implemented. Decided by the user on 2026-11-10. Avatars delivered b
 2. Avatars: the Top bar and You page show my Discord picture when I have one, and initials otherwise (REQ-0016). Group icons stay generated initials. Old wording: "My avatar shows my initials ... because the MVP has no avatar images".
 3. The dashboard shows no Group feed. The Group feed is in the group view only (REQ-0018).
 
+## Amendment 2026-12-03 (REQ-0032, group picture)
+DECISION, user, 2026-12-03. Group icons stay generated initials unless the group has a picture that its admin uploaded (REQ-0032, F-047). The picture is shown on the Group list cards and the Group view header only, in place of the group's square there. It is not shown on the Dashboard, Next up, the Top bar or the Tab bar, and the Top bar keeps the Wordmark. Old wording of the initials rule: "Group icons stay generated initials."
+
 ## Amendment 2026-11-08 (REQ-0015, game modes and open lobbies)
 Status stays Implemented. Decided by the user on 2026-11-08 (REQ-0015, F-033, F-034). Implemented in ADR 0017 PR1 to PR6 (2026-11-11), together with REQ-0011 (backlog A2 and A3).
 

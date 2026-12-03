@@ -254,6 +254,7 @@ The following are not in the mockups. They take the tokens (item 1), the fonts (
 - Given two groups in one view have the same colour, when I look at their blocks, then the group name is shown in each block, so the colour is never the only cue (WCAG 1.4.1). ASSUMPTION: this is the reason to show the group name in every block.
 - Given a group, when I look at the colour, then it has no choice in the app. A group admin cannot change it. Its colour is not stored and not shown as a setting. Group colours are never used for states or focus (ADR 0028 section 16.4).
 - Given a block of a lobby the member has joined, when I look at it, then the 2 px `--color-text` outline marks it (item 4), not a colour change.
+- Amendment 2026-12-03 (REQ-0032, F-047, DECISION, user, 2026-12-03): given a group with a picture its admin uploaded, when I see its square in the Group list card or the Group view header, then the picture replaces the square there. The group colour stays on its running order blocks, its legend entry and its swatch elsewhere. The group colour is still not a setting, and the group name is still shown as text. Without a picture, the square is unchanged.
 
 ### 12. Accessibility
 - Given all screens, when I check text contrast, then normal text meets 4.5:1 and large text 3:1 (WCAG AA), measured with the Stage tokens of ADR 0028 section 16.2. Signal is used as text only as item 1 allows.

@@ -1,5 +1,6 @@
 # 0001. Base architecture
 Status: Accepted (2026-11-01)
+Amended by ADR 0031 (the 16 KiB body rule has one more exception: the group picture upload, `PUT /api/groups/{groupId}/picture`, which reads at most 512 KiB)
 Amended by ADR 0026 (the 16 KiB body rule has one exception: the game image upload, `PUT /api/games/{gameId}/images/{kind}`, which reads at most 512 KiB; every other route keeps 16 KiB)
 
 ## Context
