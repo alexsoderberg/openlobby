@@ -1,9 +1,11 @@
 import type { CSSProperties, ReactNode, RefObject } from "react";
+import { useVisualViewport } from "./useVisualViewport";
 
 /**
  * The frame the create form grows out of. The outer box never moves, so the button can be measured against
  * it; only the card inside scales, from the button centre, with transform and opacity alone. The scrim closes
  * the form on a tap outside. Closed, the frame is hidden from sight and from the keyboard (see global.css).
+ * Open on a phone, it stays inside the visible area above the on-screen keyboard and its card scrolls.
  */
 export function CreateFrame({
   label,
@@ -26,6 +28,7 @@ export function CreateFrame({
   onClose: () => void;
   children: ReactNode;
 }) {
+  useVisualViewport(frameRef);
   return (
     <>
       <div
