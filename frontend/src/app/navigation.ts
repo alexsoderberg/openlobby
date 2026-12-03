@@ -4,8 +4,13 @@ import { beginPageLoads, pageLoadsSettled } from "../hooks";
 
 const NAVIGATE_EVENT = "app:navigate";
 const API_PREFIX = "/api/";
-/** How long a transition holds the old page for the new page's data before animating anyway (design spec, Motion). */
-const PAGE_LOAD_WAIT_MS = 400;
+/**
+ * How long a transition holds the old page for the new page's data before animating anyway. Short, since the
+ * screen is frozen meanwhile and a longer hold reads as lag after the tap; a slower page fills in as it fades in.
+ */
+const PAGE_LOAD_WAIT_MS = 150;
+/** The scroll change of a page change, so the old page's image stays where it was (global.css). */
+const OLD_PAGE_SHIFT = "--page-old-shift";
 
 /**
  * Runs a screen update inside a view transition, or plainly when the browser or the user opts out of motion.
@@ -15,9 +20,14 @@ function withTransition(update: () => void) {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduced || !document.startViewTransition) return update();
   document.startViewTransition(async () => {
+    const scrollBefore = window.scrollY;
     beginPageLoads();
     update();
     await pageLoadsSettled(PAGE_LOAD_WAIT_MS);
+    document.documentElement.style.setProperty(
+      OLD_PAGE_SHIFT,
+      `${window.scrollY - scrollBefore}px`,
+    );
   });
 }
 

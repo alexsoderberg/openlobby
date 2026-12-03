@@ -29,7 +29,7 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-const PAGE_LOAD_WAIT_MS = 400; // the cap in navigation.ts
+const PAGE_LOAD_WAIT_MS = 150; // the cap in navigation.ts
 
 describe("page navigation", () => {
   it("runs the page change inside a view transition when the browser has them", () => {
@@ -42,6 +42,28 @@ describe("page navigation", () => {
     expect(start).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("status").textContent).toBe("/profile");
     expect(window.location.pathname).toBe("/profile");
+  });
+
+  it("keeps the old page where the user saw it when the new page starts at the top", async () => {
+    let transition: Promise<void> | undefined;
+    Object.assign(document, {
+      startViewTransition: (update: () => Promise<void>) => {
+        transition = update();
+      },
+    });
+    const scrollTo = vi
+      .spyOn(window, "scrollTo")
+      .mockImplementation(() => Object.assign(window, { scrollY: 0 }));
+    Object.assign(window, { scrollY: 300 });
+    render(<Probe />);
+
+    act(() => navigate("/profile"));
+    await act(async () => transition);
+
+    expect(
+      document.documentElement.style.getPropertyValue("--page-old-shift"),
+    ).toBe("-300px");
+    scrollTo.mockRestore();
   });
 
   describe("holding the transition for the new page's data", () => {
