@@ -219,3 +219,8 @@ Tests of CH3: `GameChip.test.tsx`: one chip per game in server order; icons once
 **5. Not built now (YAGNI).** No cap of three chips with a "+N" item (REQ-0021 Q3 is an assumption, option A, so all chips are shown and wrap). No hover popover. No mode names as text. No new icon. No change to the You page or the lobby player list. No change to `PreferredGameRolesNote` except the moved sentence function and the removed `withGame` prop (CH3: its only caller, the lobby player list, never passed it).
 
 **Changes in other documents.** `CLAUDE.md`: glossary rows "Member list", "Game chip", "Popover", "Create frame" (new), "Game logo", "Monogram", "Role icon", "Preferred game role" (updated). `docs/adr/0023`, `0024`, `0026`: amended in the same change (cross-references). `docs/services.md`: no change (no service, owner or dependency changes). `docs/product/`: owned by the product owner, not edited here.
+
+## Amendment 2026-12-03 (Game chip logo size)
+DECISION, user, 2026-12-03 (feedback: the chips are "big and clumsy"). Amends point 3 of Amendment 2026-11-17, the logo size only.
+- The logo of a Game chip is `GameLogo` at `--size-game-logo-small` (1.5rem), not at the regular size `--size-game-logo` (2.5rem). `GameLogo` is given `size="small"` by `GameChip` only.
+- The rest of point 3 and of the Amendment 2026-11-17 stands, including the 44 px touch target on coarse pointers.

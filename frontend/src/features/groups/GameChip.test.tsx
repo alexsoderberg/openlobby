@@ -116,6 +116,16 @@ describe("GameChips", () => {
     expect(document.activeElement).toBe(chips[0]);
   });
 
+  it("draws the logo and the monogram at the small size", () => {
+    const { chips } = renderChips();
+    for (const chip of chips)
+      expect(
+        chip
+          .querySelector('[data-slot="game-logo"]')
+          ?.getAttribute("data-size"),
+      ).toBe("small");
+  });
+
   it("shows the monogram when the logo image fails to load", () => {
     const { chips } = renderChips();
     fireEvent.error(chips[0].querySelector("img")!);

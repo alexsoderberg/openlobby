@@ -38,6 +38,7 @@ export function GameChip({ roles }: { roles: PreferredGameRole[] }) {
         <GameLogo
           gameId={gameId ?? ""}
           name={gameName}
+          size="small"
           // Without a game ID there is no logo URL, so the monogram shows at once and no request is made.
           version={gameId ? gameLogoVersion : undefined}
         />
