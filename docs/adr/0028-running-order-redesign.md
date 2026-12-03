@@ -1,5 +1,6 @@
 # 0028. Running order redesign: light tokens, fonts, Top bar, group colour and Orange rule
 Status: Accepted (2026-11-21), amended 2026-11-21: dark theme only; amended 2026-12-02: signal colour Volt and the Signal rule (Amendment 2026-12-02 at the end of this ADR). Section 16 replaces the light palette and parts of sections 1 to 9, 12 to 14. Implements REQ-0029 (Decided). The user's decisions of 2026-11-21 are in sections 12 and 16.
+Amended 2026-12-03 by ADR 0031 (section 5: the group picture replaces the square on the Group card and in the Group view header only; the colour stays elsewhere).
 Amends: ADR 0014, 0015, 0016, 0018, 0021, 0023, 0026 and 0027 (each has an "Amendment 2026-11-21" pointer). Where they differ, this ADR wins.
 
 ## Context

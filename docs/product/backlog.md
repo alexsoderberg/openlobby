@@ -154,6 +154,7 @@ Ordered after the Should items, because priority comes first. Not yet a requirem
 | Order | Requirement | Title | Priority | Depends on |
 |---|---|---|---|---|
 | C1 | REQ-0013 | Landing hero with 3D lobby cards | Could | REQ-0001 (landing page exists), REQ-0014 (themes and motifs for the sample cards, Amendment 2026-11-07) |
+| C2 | REQ-0032 | Group picture (F-047), decided 2026-12-03 by the user. Admins set it; shown on Group cards and the Group view header only. Priority Could is the product owner's proposal | Could | REQ-0026 and ADR 0026 (upload and serving rules, storage pattern), REQ-0016 (rule reversed by REQ-0032 amendment), REQ-0024 (cards), REQ-0029 item 11 (group colour and header, amended); architect (ADR for the non-member 404 and the storage), UI expert (control placement) |
 
 B1 (F-030) moved to A3d on 2026-11-15 (REQ-0026, Should). The per-game accent color part of F-030 is not written and is not ordered: it has no row until it is written. When it is, its accent color overrides the genre theme's accent color for its game (DECISION, user, 2026-11-07).
 

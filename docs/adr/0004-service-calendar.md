@@ -1,5 +1,6 @@
 # 0004. Service: calendar (groups, roles, invite links, lobbies, players)
 Status: Accepted (2026-11-01)
+Amended by ADR 0031 (`GET /api/groups/{groupId}/picture` answers 404 `group_picture_not_found` to a non-member and to an invalid `groupId`, not `group_not_found`)
 
 ## Context
 The core flow (REQ-0002–0007) handles the concepts Group, Member, Group admin, Invite link, Lobby and Player (the glossary in CLAUDE.md). Every lobby belongs to a group, and every write requires the user to be a member of that group. The user's decision since the first design: the group has one or more admins (the creator from the start, more can be appointed by an admin), several members can create their own invite links, and a join works as an open room: one can enter until the lobby's end time and always leave (REQ-0005). Lobbies have a max number of spots (F-018), and games are chosen from a game list (F-024, REQ-0009, ADR 0010). The question remains whether groups and lobbies/players should be one or several domain services.
