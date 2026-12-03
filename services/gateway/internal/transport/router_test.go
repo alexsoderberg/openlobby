@@ -721,7 +721,7 @@ func TestGroupPictureUploadVersionAndETagReachCalendar(t *testing.T) {
 }
 
 const (
-	liveKeepAlive =": keep-alive\n\n"
+	liveKeepAlive = ": keep-alive\n\n"
 	liveSignal    = "event: groupChanged\ndata: 3f1c0c2e-0000-4000-8000-000000000000\n\n"
 	// liveWriteTimeout stands in for the gateway's WriteTimeout, which the stream route clears.
 	liveWriteTimeout = 50 * time.Millisecond
