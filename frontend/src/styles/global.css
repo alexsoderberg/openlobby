@@ -565,6 +565,14 @@ a:where(:not([data-slot="button"])) {
   font-family: var(--font-text);
 }
 
+/* A toast stays still through a page change, also when the root crossfades. The toaster is fixed with a z-index,
+   so the name adds no stacking context, and it comes after the screen, so its image paints above the page and
+   the Tab bar. */
+[data-sonner-toaster][data-x-position] {
+  view-transition-name: app-toaster;
+  view-transition-class: still;
+}
+
 [data-sonner-toaster] [data-sonner-toast] {
   /* border utility's style is a registered variable; some browsers lack it (ADR 0023 B2 amendment d) */
   border-style: solid;
@@ -3599,6 +3607,18 @@ main:focus {
 :root[data-page-scrolled]::view-transition-old(app-main) {
   animation: none;
   opacity: 0;
+}
+
+/* The phone Top bar is in the root image, since a name would lift the page over the Tab bar. After a scroll the
+   new root has the bar where the old one had none, so the root crossfades instead of popping to the top. On
+   wide screens the bar is named, so the root is only the ground and the crossfade does not show. */
+:root[data-page-scrolled]::view-transition-old(root) {
+  animation: page-out var(--duration-page-out) var(--ease-out) both;
+}
+
+:root[data-page-scrolled]::view-transition-new(root) {
+  animation: fade-in var(--duration-page) var(--ease-out) var(--delay-page-in)
+    both;
 }
 
 ::view-transition-new(app-main) {
