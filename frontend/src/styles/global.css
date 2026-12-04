@@ -3590,11 +3590,15 @@ main:focus {
     both;
 }
 
-/* The group sits where the new page is, so the old page moves by the scroll change (set by navigation.ts) to
-   stay where the user saw it. */
 ::view-transition-old(app-main) {
-  transform: translateY(var(--page-old-shift, 0px));
   animation: page-out var(--duration-page-out) var(--ease-out) both;
+}
+
+/* When the page change moved the scroll (set by navigation.ts), browsers disagree on where the old page's image
+   sits, so it would jump; it is hidden and the new page rises in alone. */
+:root[data-page-scrolled]::view-transition-old(app-main) {
+  animation: none;
+  opacity: 0;
 }
 
 ::view-transition-new(app-main) {

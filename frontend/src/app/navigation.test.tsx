@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useLoad } from "../hooks";
-import { navigate, usePathname } from "./navigation";
+import { PAGE_SCROLLED, navigate, usePathname } from "./navigation";
 
 function Probe() {
   const pathname = usePathname();
@@ -26,6 +26,8 @@ function Probe() {
 afterEach(() => {
   vi.useRealTimers();
   Reflect.deleteProperty(document, "startViewTransition");
+  document.documentElement.removeAttribute(PAGE_SCROLLED);
+  Object.assign(window, { scrollY: 0 });
   window.history.replaceState(null, "", "/");
 });
 
@@ -44,26 +46,51 @@ describe("page navigation", () => {
     expect(window.location.pathname).toBe("/profile");
   });
 
-  it("keeps the old page where the user saw it when the new page starts at the top", async () => {
+  it("hides the old page only when the page change moved the scroll", async () => {
     let transition: Promise<void> | undefined;
     Object.assign(document, {
       startViewTransition: (update: () => Promise<void>) => {
         transition = update();
       },
     });
-    const scrollTo = vi
-      .spyOn(window, "scrollTo")
-      .mockImplementation(() => Object.assign(window, { scrollY: 0 }));
-    Object.assign(window, { scrollY: 300 });
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {
+      Object.assign(window, { scrollY: 0 });
+      fireEvent.scroll(window);
+    });
+    const root = document.documentElement;
     render(<Probe />);
 
+    Object.assign(window, { scrollY: 300 });
+    fireEvent.scroll(window);
     act(() => navigate("/profile"));
     await act(async () => transition);
+    expect(root.hasAttribute(PAGE_SCROLLED)).toBe(true);
 
-    expect(
-      document.documentElement.style.getPropertyValue("--page-old-shift"),
-    ).toBe("-300px");
+    act(() => navigate("/groups"));
+    await act(async () => transition);
+    expect(root.hasAttribute(PAGE_SCROLLED)).toBe(false);
     scrollTo.mockRestore();
+  });
+
+  it("hides the old page on back when the browser restored the scroll before popstate", async () => {
+    let transition: Promise<void> | undefined;
+    Object.assign(document, {
+      startViewTransition: (update: () => Promise<void>) => {
+        transition = update();
+      },
+    });
+    render(<Probe />);
+    Object.assign(window, { scrollY: 300 });
+    fireEvent.scroll(window);
+
+    Object.assign(window, { scrollY: 0 });
+    act(() => {
+      window.history.replaceState(null, "", "/games");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await act(async () => transition);
+
+    expect(document.documentElement.hasAttribute(PAGE_SCROLLED)).toBe(true);
   });
 
   describe("holding the transition for the new page's data", () => {
