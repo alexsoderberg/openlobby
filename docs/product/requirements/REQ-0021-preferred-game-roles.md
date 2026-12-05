@@ -118,7 +118,7 @@ The data design is in ADR 0022 Amendment 2026-11-17. The backend provides the co
 - Given that two preferred game roles of one game have the same Role icon, when the Game chip is shown, then that icon appears once (ASSUMPTION, Q2).
 - Given that a Game chip is shown, when a screen reader reads the member list, then the Game chip's accessible name is the full text of REQ-0021 ("Plays ... in ..."), with the game name, the role names and the mode names. The logo, the monogram and the icons are hidden from assistive technology, so they never carry the information alone (WCAG 1.1.1, 4.1.2; REQ-0023 line 35).
 - Given that a Game chip is shown, when I use a phone, then its tap target is at least 44 px high and 44 px wide, and the Game chip does not change the layout of the list (REQ-0023, line 36).
-- Given that the Game logo is shown in a Game chip at the regular size, when a game has a logo, then the logo is shown at the small size of 1.5rem, a new size for the member list (DECISION, user, 2026-12-03, see Q6).
+- Given that the Game logo is shown in a Game chip at the regular size, when a game has a logo, then the logo is shown at the small size of 1.5rem, a new size for the member list (DECISION, user, 2026-12-03, see Q6). Confirmed on the Raspberry Pi by the user, 2026-12-05 (smaller Game chips, #198).
 
 ### Full text on demand (Decided, Q1)
 - Given that a Game chip is shown, when I click it, tap it, or press Enter or Space while it has keyboard focus, then a popover shows the full text as today, with game names, role names and mode names.

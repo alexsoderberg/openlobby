@@ -1,5 +1,5 @@
 # REQ-0026. Game logo and cover image
-Status: Decided
+Status: Implemented (2026-12-05; logo built, cover removed by Amendment 2026-11-25, accent colour removed by Amendment 2026-12-05)
 Feature: F-030
 Priority: Should (DECISION, user, 2026-11-15: starts now, before avatars (REQ-0016) and the rest of the backlog)
 Architecture: ADR 0026 (storage in `calendar`, upload and removal per image, delivery behind the gateway)
@@ -232,3 +232,7 @@ Related features:
 
 Open questions (for the architect, not the user):
 - The exact error for an unknown image kind, and whether the migration removes the cover files from storage, if storage is not the database.
+
+## Amendment 2026-12-05 (accent colour removed)
+DECISION, user, 2026-12-05. The per-game accent colour of F-030 is Removed. It conflicts with the Signal rule (REQ-0029, ADR 0028 section 16.2), which allows the signal colour only for its closed list of uses. The genre accent that a per-game colour would override is removed too (REQ-0028, REQ-0029). Each game's identity is its Game logo, or its Monogram when it has none, and its group colour in the running order. No accent colour is stored, shown or edited. The "per-game accent colour" lines of this document (Out of scope, Related features) are void.
+Acceptance criteria: given the game form, when I look at it, then it has no accent colour field, and the API has no accent colour field (automated check). Status: the logo part is built (PR #165 and earlier), so REQ-0026 is Implemented and F-030 is Done (2026-12-05). The architect removes any leftover accent colour field from the API contract and the database, if one exists.
