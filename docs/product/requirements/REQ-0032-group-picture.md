@@ -1,5 +1,5 @@
 # REQ-0032. Group picture
-Status: Decided
+Status: Implemented (2026-12-05)
 Feature: F-047
 Priority: Could
 
