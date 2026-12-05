@@ -3602,15 +3602,41 @@ main:focus {
   animation: page-out var(--duration-page-out) var(--ease-out) both;
 }
 
-/* When the page change moved the scroll (set by navigation.ts), browsers disagree on where the old page's image
-   sits, so it would jump; it is hidden and the new page rises in alone. */
+/* A new page from a scrolled one (navigation.ts): the old page fades out where it stands before any view
+   transition, and the scroll to the top happens while it is invisible: on iOS, Safari was seen to misplace a page
+   that scrolls inside a view transition. Without a transition, so the fill holds until navigation.ts removes the attribute. */
+:root[data-page-fading] .shell__main {
+  animation: page-out var(--duration-page-out) var(--ease-out) both;
+}
+
+/* The phone Top bar is in the page, so the scroll would show it at once: a ground layer fades in over it. Not
+   the bar's opacity, which would fade its nav, the Tab bar, too; the nav is fixed, so it paints above the layer.
+   Relative without a z-index makes no stacking context. */
+@media (width < 47.5rem) {
+  :root[data-page-fading] .top-bar {
+    position: relative;
+  }
+
+  :root[data-page-fading] .top-bar::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--color-ground);
+    pointer-events: none;
+    animation: fade-in var(--duration-page-out) var(--ease-out) both;
+  }
+}
+
+/* When the page change moved the scroll (set by navigation.ts), the old page is hidden and the new page rises in
+   alone: after the fade above it is invisible already, and on back and forward, where the browser restores the
+   scroll, browsers disagree on where its image sits. */
 :root[data-page-scrolled]::view-transition-old(app-main) {
   animation: none;
   opacity: 0;
 }
 
 /* The phone Top bar is in the root image, since a name would lift the page over the Tab bar. After a scroll the
-   new root has the bar where the old one had none, so the root crossfades instead of popping to the top. On
+   new root has the bar where the old one had none (scrolled away or faded), so the root crossfades instead. On
    wide screens the bar is named, so the root is only the ground and the crossfade does not show. */
 :root[data-page-scrolled]::view-transition-old(root) {
   animation: page-out var(--duration-page-out) var(--ease-out) both;

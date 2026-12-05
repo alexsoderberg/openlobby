@@ -10,19 +10,38 @@ const API_PREFIX = "/api/";
  */
 const PAGE_LOAD_WAIT_MS = 150;
 /**
- * Set on the root after a page change that moved the scroll, until the next one. Browsers place a scrolled page's
- * image differently, so global.css hides the old page then instead of letting it jump. A transition that starts
- * while another runs skips the old one and sets this again for itself.
+ * Set on the root after a page change that moved the scroll, until the next one: a new page from a scrolled one,
+ * or back and forward. global.css then hides the old page and crossfades the root, so the phone Top bar, which
+ * the scroll brought back, fades in. A transition that starts while another runs skips the old one and sets this
+ * again for itself.
  */
 export const PAGE_SCROLLED = "data-page-scrolled";
+/** Set on the root while the old page fades out where it stands, before a new page from a scrolled one. */
+export const PAGE_FADING = "data-page-fading";
+/** The element whose fade (global.css) marks when the old page is invisible. */
+const FADING_PAGE = ".shell__main";
+
+function motionAllowed() {
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return !reduced && !!document.startViewTransition;
+}
+
+/**
+ * Fades the old page out (global.css) and resolves once the fade has ended, or was cancelled by a newer change.
+ * getAnimations computes the new style first, so the fade exists; a fade already running is awaited, not restarted.
+ */
+async function fadeOutPage() {
+  document.documentElement.setAttribute(PAGE_FADING, "");
+  const fades = document.querySelector(FADING_PAGE)?.getAnimations() ?? [];
+  await Promise.allSettled(fades.map((fade) => fade.finished));
+}
 
 /**
  * Runs a screen update inside a view transition, or plainly when the browser or the user opts out of motion.
  * The transition waits for the new page's first load, so it animates to the loaded page instead of a loading one.
  */
 function withTransition(update: () => void, scrollBefore: number) {
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduced || !document.startViewTransition) return update();
+  if (!motionAllowed()) return update();
   document.startViewTransition(async () => {
     beginPageLoads();
     update();
@@ -71,14 +90,27 @@ export function usePathname() {
     // popstate, but the scroll event that reports it comes later, at the next frame.
     let pageScroll = window.scrollY;
     const onScroll = () => (pageScroll = window.scrollY);
-    const sync = (event: Event) => {
+    let latestChange = 0;
+    const sync = async (event: Event) => {
       if (window.location.pathname === pathname.current) return;
       pathname.current = window.location.pathname;
+      const change = ++latestChange;
+      // Back and forward keep the scroll the browser restores; a new page starts at the top.
+      const newPage = event.type === NAVIGATE_EVENT;
+      // Live for a new page: a tap right after a momentum scroll can come before the scroll event.
+      const scrollBefore = newPage ? window.scrollY : pageScroll;
+      // Observed on iOS: Safari misplaces the old page when the scroll moves inside a view transition, so the
+      // scroll happens before it, while the faded page cannot be seen. A newer change during the fade replaces it.
+      if (newPage && window.scrollY > 0 && motionAllowed()) {
+        await fadeOutPage();
+        if (change !== latestChange) return;
+        window.scrollTo(0, 0);
+      }
       withTransition(() => {
+        document.documentElement.removeAttribute(PAGE_FADING);
         flushSync(() => setPathname(pathname.current));
-        // Back and forward keep the scroll the browser restores; a new page starts at the top.
-        if (event.type === NAVIGATE_EVENT) window.scrollTo(0, 0);
-      }, pageScroll);
+        if (newPage) window.scrollTo(0, 0);
+      }, scrollBefore);
     };
     const onClick = (event: MouseEvent) => {
       const anchor = (event.target as Element).closest("a");
