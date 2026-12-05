@@ -1,7 +1,10 @@
+import { useState } from "react";
 import type { Group, LobbyDetail } from "../../api";
 import { useMessages } from "../../i18n";
+import { PausedNotice, useGroupChanges } from "../../live";
 import { ErrorAlert, Icon, Panel } from "../../ui";
 import { LobbyDetails } from "./LobbyDetails";
+import { hasEnded } from "./lobbyTime";
 import { useLobby } from "./useLobby";
 
 /** A lobby with its players. A lobby that has ended is shown as not found, the same as a missing one. */
@@ -25,11 +28,18 @@ export function LobbyDetailPage({
   onUnauthenticated: () => void;
 }) {
   const m = useMessages();
-  const { state, reload, refresh } = useLobby(
+  const { state, stale, reload, refresh, refreshLive } = useLobby(
     groupId,
     lobbyId,
     onUnauthenticated,
   );
+  useGroupChanges([groupId], refreshLive);
+  // The end of the lobby last shown: a not-found after it was deleted if it has not ended, else it ended
+  // (the server answers both with lobby_not_found; ADR 0019 Amendment 2026-12-05 point 3).
+  const [shownEnd, setShownEnd] = useState<string>();
+  if (state.status === "loaded" && state.lobby.endsAt !== shownEnd)
+    setShownEnd(state.lobby.endsAt);
+  const gone = shownEnd !== undefined && !hasEnded({ endsAt: shownEnd });
 
   return (
     <>
@@ -39,11 +49,13 @@ export function LobbyDetailPage({
           {group?.name ?? m.lobbyBackToGroup}
         </a>
       </p>
+      <PausedNotice stale={stale} />
       {state.status === "loading" && <p role="status">{m.lobbyLoading}</p>}
       {state.status === "error" && (
         <ErrorAlert code={state.code} onRetry={reload} />
       )}
-      {state.status === "notFound" && <LobbyNotFound />}
+      {state.status === "notFound" &&
+        (gone ? <h1>{m.lobbyGone}</h1> : <LobbyNotFound />)}
       {state.status === "loaded" && (
         <LobbyDetails
           lobby={state.lobby}

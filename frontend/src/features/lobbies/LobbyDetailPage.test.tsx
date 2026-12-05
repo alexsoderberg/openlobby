@@ -65,6 +65,31 @@ function renderDetail(
   return { client, onDeleted };
 }
 
+describe("reload after a write (ADR 0019 Amendment 2026-12-05 point 4)", () => {
+  it("failedReloadAfterJoinShowsError", async () => {
+    const getLobby = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ...lobby,
+        joinedByMe: false,
+        playerCount: 1,
+        players: [{ userId: "u2", displayName: "Kim Berg" }],
+      })
+      .mockRejectedValue(new ApiError(503, "service_unavailable"));
+    const { client } = renderDetail({ getLobby });
+
+    fireEvent.click(await screen.findByRole("button", { name: en.lobbyJoin }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      en.errors.service_unavailable,
+    );
+    expect(client.joinLobby).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+    expect(screen.queryByText("Kim Berg")).toBeNull();
+    expect(screen.queryByText(en.live.paused)).toBeNull();
+  });
+});
+
 describe("lobby label, role slots and seats", () => {
   const withRoles: LobbyDetail = {
     ...lobby,
@@ -857,7 +882,8 @@ describe("joining and leaving on the page", () => {
     expect(screen.getByRole("button", { name: en.lobbyJoin })).toBeTruthy();
   });
 
-  it("shows not found when the lobby was deleted while leaving", async () => {
+  // A lobby that was on screen says it is gone, the REQ-0005 text, as a deletion seen by a live update does (REQ-0017).
+  it("says the lobby no longer exists when it was deleted while leaving", async () => {
     const getLobby = vi
       .fn()
       .mockResolvedValueOnce(lobby)
@@ -872,7 +898,7 @@ describe("joining and leaving on the page", () => {
     fireEvent.click(await screen.findByRole("button", { name: en.lobbyLeave }));
 
     expect(
-      await screen.findByRole("heading", { name: en.lobbyNotFoundHeading }),
+      await screen.findByRole("heading", { name: en.lobbyGone }),
     ).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });

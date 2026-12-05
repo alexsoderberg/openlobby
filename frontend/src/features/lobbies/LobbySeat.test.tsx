@@ -30,6 +30,8 @@ const roleSlots = [
 const lobby = {
   id: "l1",
   joinedByMe: false,
+  playerCount: 1,
+  maxPlayers: 4,
   endsAt: new Date(Date.now() + 3_600_000).toISOString(),
   roleSlots,
 };
@@ -253,6 +255,36 @@ describe("joining a lobby with game roles", () => {
     expect(client.joinLobby).toHaveBeenCalledWith("g1", "l1");
     expect(screen.queryByRole("radio")).toBeNull();
     expect(client.getPreferredGameRoles).not.toHaveBeenCalled();
+  });
+});
+
+describe("a lobby that fills while the seat choice is open", () => {
+  it("replaces the open seat choice with the full state, Join marked unavailable (ADR 0019 Amendment 2026-12-05)", async () => {
+    const client = fakeApiClient();
+    const membership = (playerCount: number) => (
+      <ApiProvider client={client}>
+        <LobbyMembership
+          groupId="g1"
+          lobby={{ ...lobby, playerCount }}
+          onChanged={vi.fn()}
+          onUnauthenticated={vi.fn()}
+        />
+      </ApiProvider>
+    );
+    const view = render(membership(1));
+    await openSeats(en.lobbyJoin);
+
+    view.rerender(membership(4));
+
+    expect(
+      screen.queryByRole("group", { name: en.lobbySeatLegend }),
+    ).toBeNull();
+    expect(
+      screen
+        .getByRole("button", { name: en.lobbyJoin })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
+    expect(screen.getByText(en.lobbyNoFreeSpot)).toBeTruthy();
   });
 });
 

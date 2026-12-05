@@ -9,6 +9,7 @@ import {
   weekStartOf,
   type CreateOn,
 } from "../../runningOrder";
+import { useChangedIds } from "../../live";
 import { Button, Icon, showToast } from "../../ui";
 import { lobbyPath } from "./lobbyPath";
 
@@ -40,6 +41,7 @@ export function LobbyCalendar({
   const m = useMessages();
   const now = new Date(useNow(CLOCK_REFRESH_MS));
   const [weekStart, setWeekStart] = useState(() => weekStartOf(new Date()));
+  const changedIds = useChangedIds(lobbies);
   const week = weekItems(
     weekStart,
     lobbies.map((lobby) => ({
@@ -77,6 +79,7 @@ export function LobbyCalendar({
       }
       days={week}
       now={now}
+      changedIds={changedIds}
       onCreateOn={onCreate}
     />
   );

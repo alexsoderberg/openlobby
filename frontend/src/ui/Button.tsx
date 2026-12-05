@@ -10,7 +10,7 @@ type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 type ButtonSize = "default" | "icon";
 
 const buttonVariants = {
-  base: "relative isolate inline-flex items-center justify-center gap-(--space-2) min-h-(--size-button) pointer-coarse:min-h-(--size-tap) border rounded-(--radius) cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
+  base: "relative isolate inline-flex items-center justify-center gap-(--space-2) min-h-(--size-button) pointer-coarse:min-h-(--size-tap) border rounded-(--radius) cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
   variant: {
     primary:
       "border-(--color-signal) bg-(--color-signal) text-(--color-on-signal)",

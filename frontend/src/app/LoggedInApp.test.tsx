@@ -8,6 +8,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { ApiError, ApiProvider } from "../api";
 import { en } from "../i18n/messages/en";
+import { fakeLiveSource } from "../test/fakeLiveSource";
 import { fakeApiClient, testUser } from "../test/fakeApiClient";
 import { expectNoToast, findToast } from "../test/toasts";
 import { App } from "./App";
@@ -19,7 +20,7 @@ function renderLoggedIn(path = "/") {
   });
   render(
     <ApiProvider client={client}>
-      <App />
+      <App liveSource={fakeLiveSource().source} />
     </ApiProvider>,
   );
   return client;
@@ -92,7 +93,7 @@ describe("leaving a group", () => {
     });
     render(
       <ApiProvider client={client}>
-        <App />
+        <App liveSource={fakeLiveSource().source} />
       </ApiProvider>,
     );
     return client;

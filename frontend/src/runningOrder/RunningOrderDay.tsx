@@ -46,12 +46,14 @@ export function RunningOrderDay({
   day,
   lobbies,
   now,
+  changedIds,
   headingLevel,
   onCreate,
 }: {
   day: Date;
   lobbies: RunningOrderLobby[];
   now: Date;
+  changedIds?: ReadonlySet<string>;
   headingLevel: 3 | 4;
   onCreate?: CreateOn;
 }) {
@@ -135,7 +137,11 @@ export function RunningOrderDay({
           ) : (
             <ol className="running-order__lobbies">
               {segments.map((segment) => (
-                <RunningOrderBlock key={segment.lobby.id} segment={segment} />
+                <RunningOrderBlock
+                  key={segment.lobby.id}
+                  segment={segment}
+                  changed={changedIds?.has(segment.lobby.id)}
+                />
               ))}
             </ol>
           )}

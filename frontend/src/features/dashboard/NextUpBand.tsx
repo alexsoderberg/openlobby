@@ -1,5 +1,6 @@
 import { formatDateTimeRange, formatTime, useMessages } from "../../i18n";
 import { lobbyLabel, RoleSlots } from "../../lobby";
+import { ChangeMarker } from "../../live";
 import { LobbyMembership, lobbyPath } from "../lobbies";
 import { timingText } from "./countdown";
 import type { DashboardLobby } from "./dashboardLobby";
@@ -11,18 +12,26 @@ import type { DashboardLobby } from "./dashboardLobby";
  */
 export function NextUpBand({
   lobby,
+  changed,
   now,
   onChanged,
   onUnauthenticated,
 }: {
   lobby: DashboardLobby | undefined;
+  /** Changed by a live update a moment ago, or newly Next up: the band carries the Change marker. */
+  changed: boolean;
   now: number;
   onChanged: () => void;
   onUnauthenticated: () => void;
 }) {
   const m = useMessages();
   return (
-    <section className="next-up-band" aria-label={m.dashboard.nextUpHeading}>
+    <section
+      className="next-up-band"
+      aria-label={m.dashboard.nextUpHeading}
+      data-changed={changed || undefined}
+    >
+      {changed && <ChangeMarker />}
       <div className="next-up-band__when">
         <h2 className="next-up-band__eyebrow">
           {lobby

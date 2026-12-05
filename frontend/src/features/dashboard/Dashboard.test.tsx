@@ -410,6 +410,26 @@ describe("Next up join and leave", () => {
     ).toBeTruthy();
   });
 
+  // The write of Home is a join or leave in the Next up band; a failed reload after it is an error, not stale data
+  // (ADR 0019 Amendment 2026-12-05 point 4).
+  it("failedReloadAfterCreateShowsError", async () => {
+    const { client } = renderDashboard(upcoming(), [crew, ranked], {
+      joinLobby: vi.fn(() => Promise.resolve()),
+    });
+    const card = await nextUpCard();
+    vi.mocked(client.listUpcomingLobbies).mockRejectedValue(
+      new ApiError(503, "service_unavailable"),
+    );
+
+    fireEvent.click(card.getByRole("button", { name: en.lobbyJoin }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      en.errors.service_unavailable,
+    );
+    expect(screen.queryByRole("region", { name: t.nextUpHeading })).toBeNull();
+    expect(screen.queryByText(en.live.paused)).toBeNull();
+  });
+
   it("never offers join again while the lobbies reload after joining", async () => {
     let reloaded: (lobbies: Lobby[]) => void = () => {};
     const { client } = renderDashboard(upcoming(), [crew, ranked], {

@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { toLobbyMessage, useMessages } from "../../i18n";
 import { Alert, Button, Icon } from "../../ui";
 import { LOBBY_HAS_ENDED, LOBBY_NOT_FOUND } from "./lobbyErrors";
@@ -6,10 +7,13 @@ import { JoinSeatForm } from "./JoinSeatForm";
 import { SeatForm } from "./SeatForm";
 import { useLobbyMembership, type Membership } from "./useLobbyMembership";
 
+const isFull = ({ playerCount, maxPlayers }: Membership) =>
+  maxPlayers !== null && playerCount >= maxPlayers;
+
 /**
  * "Join lobby" or "Leave lobby" for the viewer. A player can always leave; joining is offered until the
- * lobby has ended; a full lobby answers with the full message. A lobby with game roles asks for a seat
- * first, and a player who knows their seat can change it. `onChanged` loads the lobby again.
+ * lobby has ended. A full lobby keeps its Join control, marked unavailable with "No free spot" beside it; a click
+ * still goes to the server, which answers with the full message. A lobby with game roles asks for a seat first, and a player who knows their seat can change it. `onChanged` loads the lobby again.
  */
 export function LobbyMembership({
   groupId,
@@ -32,6 +36,7 @@ export function LobbyMembership({
   seat?: string | null;
 }) {
   const m = useMessages();
+  const fullTextId = useId();
   const {
     leaving,
     errorCode,
@@ -50,12 +55,14 @@ export function LobbyMembership({
     return showEnded || errorCode === LOBBY_HAS_ENDED ? (
       <p role="status">{m.lobbyEnded}</p>
     ) : null;
+  // Before the seat choice, so a lobby that fills while it is open shows the full state (ADR 0019 Amendment 2026-12-05).
+  const full = !leaving && isFull(lobby);
   const failure =
     errorCode === LOBBY_NOT_FOUND
       ? m.lobbyGone
       : toLobbyMessage(errorCode ?? "");
 
-  if (choosing && lobby.roleSlots) {
+  if (choosing && lobby.roleSlots && !full) {
     const form = {
       roleSlots: lobby.roleSlots,
       busy,
@@ -100,11 +107,19 @@ export function LobbyMembership({
         type="button"
         variant={leaving ? "secondary" : "primary"}
         disabled={busy}
-        onClick={leaving ? leave : hasSeats ? openSeats : () => join()}
+        // aria-disabled, not disabled: focus stays on it when the lobby fills, and the server answers the click.
+        aria-disabled={full || undefined}
+        aria-describedby={full ? fullTextId : undefined}
+        onClick={leaving ? leave : hasSeats && !full ? openSeats : () => join()}
       >
         <Icon name={leaving ? "leave" : "join"} />
         {leaving ? m.lobbyLeave : m.lobbyJoin}
       </Button>
+      {full && (
+        <span id={fullTextId} className="no-free-spot">
+          {m.lobbyNoFreeSpot}
+        </span>
+      )}
     </>
   );
 }

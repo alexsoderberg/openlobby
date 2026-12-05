@@ -3,15 +3,20 @@ import type { AuthUser } from "../api";
 import { GROUPS_PATH, groupPath, useMyGroups } from "../features/groups";
 import { AppShell } from "../features/shell";
 import { useMessages } from "../i18n";
+import { LiveProvider, type LiveSource } from "../live";
 import { showToast } from "../ui";
 import { activeNavOf } from "./activeNav";
 import { navigate } from "./navigation";
 import { NotFoundPage, ProtectedPage } from "./Pages";
 import type { Route } from "./route";
 
-/** Every page of a logged-in user: the shell around the page. The group list loads once, for the pages. */
+/**
+ * Every page of a logged-in user: the shell around the page, inside the one live updates stream of the tab
+ * (ADR 0019). The group list loads once, for the pages.
+ */
 export function LoggedInApp({
   user,
+  liveSource,
   route,
   pathname,
   logoutError,
@@ -19,6 +24,7 @@ export function LoggedInApp({
   onUnauthenticated,
 }: {
   user: AuthUser;
+  liveSource: LiveSource;
   route: Route;
   pathname: string;
   logoutError?: string;
@@ -46,31 +52,33 @@ export function LoggedInApp({
     [m, reload],
   );
   return (
-    <AppShell
-      user={user}
-      active={activeNavOf(route)}
-      onGroupCreated={(group) => openGroup(group.id)}
-      onUnauthenticated={onUnauthenticated}
-    >
-      {(createGroupButton) =>
-        route.name === "notFound" ? (
-          <NotFoundPage />
-        ) : (
-          <ProtectedPage
-            key={pathname}
-            route={route}
-            user={user}
-            groups={groups}
-            createGroupButton={createGroupButton}
-            logoutError={logoutError}
-            onOpenGroup={openGroup}
-            onLeftGroup={leaveGroup}
-            onLogout={onLogout}
-            onUnauthenticated={onUnauthenticated}
-          />
-        )
-      }
-    </AppShell>
+    <LiveProvider source={liveSource}>
+      <AppShell
+        user={user}
+        active={activeNavOf(route)}
+        onGroupCreated={(group) => openGroup(group.id)}
+        onUnauthenticated={onUnauthenticated}
+      >
+        {(createGroupButton) =>
+          route.name === "notFound" ? (
+            <NotFoundPage />
+          ) : (
+            <ProtectedPage
+              key={pathname}
+              route={route}
+              user={user}
+              groups={groups}
+              createGroupButton={createGroupButton}
+              logoutError={logoutError}
+              onOpenGroup={openGroup}
+              onLeftGroup={leaveGroup}
+              onLogout={onLogout}
+              onUnauthenticated={onUnauthenticated}
+            />
+          )
+        }
+      </AppShell>
+    </LiveProvider>
   );
 }
 
