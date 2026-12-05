@@ -32,6 +32,7 @@ export function RunningOrder({
   action,
   days,
   now,
+  changedIds,
   onCreateOn,
 }: {
   heading: string;
@@ -41,6 +42,8 @@ export function RunningOrder({
   action?: ReactNode;
   days: WeekDay<RunningOrderLobby>[];
   now: Date;
+  /** The lobbies that carry a Change marker (REQ-0017). */
+  changedIds?: ReadonlySet<string>;
   onCreateOn?: CreateOn;
 }) {
   const Heading = `h${headingLevel}` as const;
@@ -106,6 +109,7 @@ export function RunningOrder({
               day={day}
               lobbies={items}
               now={now}
+              changedIds={changedIds}
               headingLevel={headingLevel === 2 ? 3 : 4}
               onCreate={onCreateOn}
             />

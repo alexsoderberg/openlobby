@@ -7,6 +7,7 @@ import {
   useMessages,
 } from "../../i18n";
 import { LobbyGameLogo, lobbyLabel, RoleSlots } from "../../lobby";
+import { ChangeMarker, useChangedIds } from "../../live";
 import { Avatar } from "../../ui";
 import { creatorOf } from "./creatorOf";
 import { lobbyPath } from "./lobbyPath";
@@ -36,14 +37,17 @@ export function LobbyList({
   lobbies: Lobby[];
   members: Group["members"];
 }) {
+  const changedIds = useChangedIds(lobbies);
   return (
     <div className="line-up">
       {byDay(lobbies).map((dayLobbies) => (
         <LineUpDay
-          key={dayLobbies[0].id}
+          // The day, not its first lobby: a lobby added before it must not remount the day's rows.
+          key={dayKey(dayLobbies[0].startsAt)}
           groupId={groupId}
           lobbies={dayLobbies}
           members={members}
+          changedIds={changedIds}
         />
       ))}
     </div>
@@ -54,10 +58,12 @@ function LineUpDay({
   groupId,
   lobbies,
   members,
+  changedIds,
 }: {
   groupId: string;
   lobbies: Lobby[];
   members: Group["members"];
+  changedIds: ReadonlySet<string>;
 }) {
   const m = useMessages();
   const headingId = useId();
@@ -76,6 +82,7 @@ function LineUpDay({
             groupId={groupId}
             lobby={lobby}
             members={members}
+            changed={changedIds.has(lobby.id)}
           />
         ))}
       </ul>
@@ -87,10 +94,13 @@ function LobbyRow({
   groupId,
   lobby,
   members,
+  changed,
 }: {
   groupId: string;
   lobby: Lobby;
   members: Group["members"];
+  /** Changed by a live update a moment ago: the row carries the Change marker. */
+  changed: boolean;
 }) {
   const m = useMessages();
   const creator = creatorOf(members, lobby);
@@ -100,7 +110,8 @@ function LobbyRow({
       ? formatTime(lobby.endsAt)
       : formatDateTime(lobby.endsAt);
   return (
-    <li className="lobby-row">
+    <li className="lobby-row" data-changed={changed || undefined}>
+      {changed && <ChangeMarker />}
       <p className="lobby-row__time">
         <span className="lobby-row__start">{formatTime(lobby.startsAt)}</span>{" "}
         <span className="lobby-row__end">{m.lineUpEnds(end)}</span>

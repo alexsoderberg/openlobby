@@ -432,6 +432,8 @@ export const en = {
   lobbyLeave: "Leave lobby",
   lobbyEnded: "Ended",
   lobbyGone: "The lobby no longer exists",
+  // In place of Join lobby on a full lobby (REQ-0017): no click is needed to learn it.
+  lobbyNoFreeSpot: "No free spot",
   lobbyDelete: "Delete lobby",
   lobbyDeleteHeading: (label: string) => `Delete the ${label} lobby?`,
   lobbyDeleteConfirm: "The lobby disappears for everyone in the group.",
@@ -527,6 +529,13 @@ export const en = {
     /** Above a lobby player's goals that can drop in the lobby's dungeon or raid. */
     playerGoals: "Goals",
     playerGoalsLabel: (player: string) => `Goals of ${player}`,
+  },
+
+  // Live updates (REQ-0017): the Paused notice and the Change marker.
+  live: {
+    paused:
+      "Live updates are paused. This page shows the last loaded data and updates again when the connection is back.",
+    changed: "Updated",
   },
 
   dashboard: {

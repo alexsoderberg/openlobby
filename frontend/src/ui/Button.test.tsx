@@ -62,7 +62,7 @@ describe("Button", () => {
   });
 
   // The primary keeps its fill on hover; the others take the raised fill (section 16.3).
-  it("lights every variant but the primary on hover", () => {
+  it("lights every variant but the primary on hover, not when unavailable", () => {
     const hover = cssRules.filter(({ selector }) =>
       selector.startsWith('[data-slot="button"]'),
     );
@@ -70,7 +70,7 @@ describe("Button", () => {
       hover.find(({ selector }) => selector.endsWith(":hover::after"))
         ?.selector,
     ).toBe(
-      '[data-slot="button"]:not(:disabled, [data-variant="primary"]):hover::after',
+      '[data-slot="button"]:not( :disabled, [aria-disabled="true"], [data-variant="primary"] ):hover::after',
     );
     expect(
       hover.find(({ selector }) => selector === '[data-slot="button"]::after')
@@ -155,5 +155,23 @@ describe("button look and touch height in global.css", () => {
     expect(screen.getByRole("button", { name: "Save" }).className).toContain(
       "pointer-coarse:min-h-(--size-tap)",
     );
+  });
+
+  // ADR 0019 Amendment 2026-12-05: a control that stays focusable but is unavailable looks like a disabled one.
+  // A style-contract check: jsdom draws nothing, so it checks the utility classes that give the look.
+  it("looks disabled with aria-disabled, and still takes focus and clicks", () => {
+    const onClick = vi.fn();
+    render(
+      <Button aria-disabled onClick={onClick}>
+        Join
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Join" });
+    expect(button.className).toContain("aria-disabled:opacity-50");
+    expect(button.className).toContain("aria-disabled:cursor-not-allowed");
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    fireEvent.click(button);
+    expect(onClick).toHaveBeenCalledOnce();
   });
 });

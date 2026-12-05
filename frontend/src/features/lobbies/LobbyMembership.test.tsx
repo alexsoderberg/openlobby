@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError, ApiProvider, type ApiClient } from "../../api";
 import { en } from "../../i18n/messages/en";
@@ -9,6 +15,8 @@ const HOUR = 3_600_000;
 const open = {
   id: "l1",
   joinedByMe: false,
+  playerCount: 1,
+  maxPlayers: 4,
   endsAt: new Date(Date.now() + HOUR).toISOString(),
 };
 const ended = new Date(Date.now() - HOUR).toISOString();
@@ -78,7 +86,29 @@ describe("join and leave a lobby", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("still offers join on a full lobby and answers with the full message", async () => {
+  it("keeps join on a full lobby, marked unavailable, sends the click and shows the refusal (REQ-0017)", async () => {
+    const { client } = renderMembership(
+      { playerCount: 4 },
+      { joinLobby: refuse(409, "lobby_full") },
+    );
+    const button = await join();
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText(en.lobbyNoFreeSpot)).toBeTruthy();
+
+    fireEvent.click(button);
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      en.errors.lobby_full,
+    );
+    expect(client.joinLobby).toHaveBeenCalledOnce();
+    cleanup();
+
+    renderMembership({ playerCount: 4, joinedByMe: true });
+    expect(await leave()).toBeTruthy();
+    expect(screen.queryByText(en.lobbyNoFreeSpot)).toBeNull();
+  });
+
+  it("answers a join of a lobby that filled up unseen with the full message", async () => {
     const { onChanged } = renderMembership(
       {},
       { joinLobby: refuse(409, "lobby_full") },

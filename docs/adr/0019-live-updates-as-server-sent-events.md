@@ -1,7 +1,7 @@
 # 0019. Live updates: server-sent events carry a group change signal
 Status: Accepted (2026-12-01)
 Requirement: REQ-0017 (F-035). Used by REQ-0018 (ADR 0020).
-Amended 2026-12-01 (architect check against the code before build): see the Amendment 2026-12-01 section at the end of this file. Where it conflicts with an earlier point, the amendment wins.
+Amended 2026-12-01 (architect check against the code before build): see the Amendment 2026-12-01 and Amendment 2026-12-05 sections at the end of this file. Where they conflict with an earlier point, the later amendment wins.
 Amends: ADR 0002 (the gateway streams one route), ADR 0004 (successful lobby writes send a signal), ADR 0008 (one calendar instance, memory and connections), ADR 0009 (one edge location).
 
 ## Context
@@ -176,3 +176,92 @@ The notifier reads member IDs through the port `MemberIDReader` (`GroupMemberIDs
 4. **Per-write deadlines (points 9 and 10).** Calendar sets `liveWriteTimeout` (10 seconds) before each write and flush (`TestStalledClientEndsTheStream`). The gateway `streaming` middleware wraps the writer in `boundedWriter` with `streamWriteTimeout` (10 seconds) before every write (`TestStreamWritesGetTheirOwnDeadline`). A stalled client cannot hold a stream or `Shutdown`.
 5. **Gateway access log (point 9).** The line of the live route is written in a defer, so a cut stream still logs its line. `http.ErrAbortHandler` keeps the status; any other panic logs 500 and is re-panicked. Ordinary routes log as before, except that an aborted or panicked response now gets a line.
 6. **Calendar shutdown (point 11).** The hub closes the subscriptions on `ctx.Done` concurrently with `server.Shutdown`, not strictly before it. Shutdown still waits for the handlers, which return when their subscriptions close.
+
+## Amendment 2026-12-05 (review of PR L-4, frontend)
+
+Four frontend rules were decided in review of the live updates screens (points 1 to 3 in the review of L-4, point 4 in the review of a failed refresh). Where this section and an earlier point differ, this section wins. Its wording for REQ-0017 is for the product owner; the requirement is not changed here.
+
+**1. Paused notice after a broken connection (replaces point 7, the sentence "A stream error shows the paused notice until the stream opens again").**
+- A refused stream (an HTTP error, after which EventSource closes itself) shows the Paused notice at once. It is tried again after `liveRetryDelay` (30 seconds) or when the page is shown again, as before.
+- A stream error that the browser recovers from by itself (EventSource reconnects) shows the Paused notice only if the stream is not open again within `pausedNoticeDelay` (10 seconds). The server ends every stream after about 10 minutes (point 14.2) and the browser reopens it within a few seconds (Chrome about 3 seconds, Firefox 5). Without the delay the notice would flash every 10 minutes. The notice is removed when the stream opens.
+- The constant is `PAUSED_NOTICE_DELAY_MS` in `frontend/src/live/liveTiming.ts` (10 000).
+- Why accepted: the planned end of a stream is not a loss for the member, and the delay is one timer with no change of contract or server. Rejected alternative: an explicit end event from the server, which would change the contract and the hub for the same effect.
+- Tests: `briefInterruptionShowsNoNotice` (interruption, restored within 10 seconds, no notice), `interruptionOverDelayShowsNotice` (not restored after 10 seconds, notice shown, removed on open). `httpErrorShowsPausedNoticeAndRetries` stays.
+
+**2. Full lobby (new rule; point 7 does not cover it).**
+- A lobby that is full (`playerCount` at `maxPlayers`) and whose viewer is not a player keeps its Join control in place and shows the visible text "No free spot" beside it. The control is marked `aria-disabled="true"`, not `disabled`, and looks disabled (the same look as `disabled`, through the `aria-disabled:` variant of `Button`).
+- Why not text in place of the control (the build as found on 2026-12-05): when a lobby fills during a live update, the focused Join control would be removed and focus would fall back to the top of the page. A `disabled` button leaves the focus order, so a keyboard or screen reader user loses the control and its state. `aria-disabled` keeps the control focusable and tells assistive technology that it is unavailable.
+- A click on the control is still sent. The server refuses it with `lobby_full`, and the answer is shown in the Alert (REQ-0005, REQ-0017). The client does not refuse the click itself, so there is one place for the rule.
+- A player still sees Leave. The Ended rule comes first and is unchanged. The Next up band follows the same rule, since it uses `LobbyMembership`.
+- Test: `fullLobbyShowsNoFreeSpot` asserts the text, the `aria-disabled` control, and that a player sees Leave in place of it.
+
+**3. Lobby not found after it was shown (replaces point 7's last bullet and the rule "shows lobbyGone" for a deletion during a live update).**
+- A lobby that was loaded on the lobby page and is then not found shows `lobbyGone` ("The lobby no longer exists") when its end time has not passed. The cause can be a deletion seen during a live update, a deletion seen while leaving, or a refresh of any kind.
+- When its end time has passed, the page shows the not-found view with `lobbyNotFoundHeading` and `lobbyNotFoundText` ("This lobby does not exist, or it has already ended."). The server answers an ended lobby with `lobby_not_found` (`api/calendar/openapi.yaml`, GET lobby), so the page cannot tell an end from a deletion. It knows the end time, and "no longer exists" would be false for an ended lobby.
+- A lobby never loaded on this page shows `lobbyNotFoundHeading` (unchanged).
+- Implementation: the page keeps the end time of the last loaded lobby and compares it with the current time when the not-found answer arrives. The current build shows `lobbyGone` for every not-found after a load, which is wrong for an ended lobby.
+- Test: `deletedLobbyShowsLobbyGone` (existing) and `endedLobbyShowsNotFoundText` (new).
+
+**4. A failed refresh (replaces point 7's rule that a refresh which cannot reach the server keeps the value, and the `useLoad` rule of the same kind).** A refresh after a write and a live reload are different cases, so `useLoad` gets two functions with one rule each.
+
+- **`refresh()`: after a write.** Used after a save, join, leave, create, game change, admin change or invalid-role reload (the callers in the table below). Any failure shows the failed state with `ErrorAlert` and its retry. The data is not kept: the write has succeeded, so the screen must say that the reload failed, and stale data would not say so. The Paused notice is not used here.
+- **`refreshLive()`: only for a signal of `useGroupChanges` or a stream reconnect.**
+  - A refusal (HTTP 4xx, `isServerAnswer`) replaces the value at once, on every screen. A refusal is the server's answer that the viewer may no longer see the data (a deleted lobby, a membership that ended), so kept data would be wrong. Point 7's last bullet and REQ-0017's "a non-member gets nothing" both hold.
+  - A network error (status 0) or a 5xx keeps the value and sets `stale` to `true`. The value stays on screen; the Paused notice shows for the screen (see below).
+  - If the screen shows no value (loading or failed), a live reload that fails shows the failed state, as before. There is nothing to keep.
+  - Unauthenticated: unchanged, handed to `onUnauthenticated`.
+- **`stale`.** `useLoad` returns `stale`, and so do the wrappers that take live reloads: `useLobby`, `useUpcomingLobbies` and `useDashboardLobbies` pass it through unchanged. It is set in the same update as the outcome it describes, so no render shows kept data without the notice. It is cleared by the next load, of any outcome. The next stream open is a live reload, so a stale screen catches up at the latest when the stream reconnects (point 14.2, about 10 minutes). There is no retry timer.
+- **Paused notice.** `PausedNotice` takes the prop `stale` and shows its existing text when `paused || stale`. The screens with a live subscription pass their `stale`: `Dashboard`, `Lobbies` (Line-up and Calendar view) and `LobbyDetailPage`.
+- **Where the rule lives.** Only `useLoad` decides keep or replace. No hook or screen checks `status` for that. `useLobby` keeps its existing mapping by error code (`lobby_not_found`, `group_not_found` give `notFound`), which is already the authority for "not found". It needs no status mapping, so the lobby 404 is not mapped by status.
+- **Error handling (CLAUDE.md).** The kept value is the named case of REQ-0017 (a lost connection keeps the last data). The error is not dropped: it is shown to the viewer by the notice, and the notice is the only outcome. No browser-side log, as for other API errors in `httpApiClient.ts`.
+- **Staleness is bounded.** A stale screen stays stale only while the server cannot answer. A change signal or the next stream open reloads it.
+
+**Call sites** (the implementer applies this table; a call not listed keeps its current function):
+
+| Call | Function |
+|---|---|
+| `Dashboard`: `useGroupChanges(groupIds, …)` | `refreshLive` |
+| `Dashboard`: `onChanged` of the lobby content | `refresh` |
+| `Lobbies` (Group view): `useGroupChanges([groupId], …)` | `refreshLive` |
+| `Lobbies`: `handleCreated` | `refresh` |
+| `LobbyDetailPage`: `useGroupChanges([groupId], …)` | `refreshLive` |
+| `LobbyDetailPage`: `onMembershipChanged` | `refresh` |
+| `usePreferredGameRoles`: reload after `invalid_game_role` | `refresh` |
+| `useGameAdmin`: reload after a game change | `refresh` |
+| `Pages.tsx` `useGroup` `onRefresh` (Group view, not live) | `refresh` |
+
+**Ruling for the implementer (verbatim).**
+1. `useLoad` returns `state`, `reload`, `refresh` (write rule: any failure but a refusal shows the failed state), `refreshLive` (live rule: a refusal replaces; a network error or 5xx keeps the value and sets `stale`) and `stale`.
+2. `useLobby`, `useUpcomingLobbies` and `useDashboardLobbies` return `refreshLive` and `stale` too. `useLobby` keeps its error-code mapping and gets no status mapping.
+3. `PausedNotice` takes `stale` and shows its text when `paused || stale`. The live screens pass `stale`.
+4. The live subscriptions in the table use `refreshLive`; all other callers use `refresh`.
+5. The test at `useLoad.test.tsx` "keeps the shown value when a refresh cannot reach the server (REQ-0017)" becomes `liveRefreshKeepsValueWhenServerUnreachable`, on `refreshLive`.
+
+**Tests (the frontend must have these names).**
+- `frontend/src/hooks/useLoad.test.tsx`:
+  - `liveRefreshKeepsValueWhenServerUnreachable`: status 0 on `refreshLive` keeps the loaded value and sets `stale`.
+  - `liveRefreshKeepsValueOn5xx`: 503 on `refreshLive` keeps the value and sets `stale`.
+  - `liveRefreshReplacesValueOn4xx`: 404 on `refreshLive` shows the failed state with the error.
+  - `liveRefreshClearsStaleOnNextLoad`: a failed live reload then a successful one clears `stale`, also when the new value equals the shown one.
+  - `liveRefreshOnFailedStateShowsError`: no value to keep, so the failed state shows.
+  - `refreshShowsErrorWhenServerUnreachable`: status 0 on `refresh` shows the failed state, not the old value.
+  - `refreshShowsErrorOn5xx`: 503 on `refresh` shows the failed state.
+  - `refreshReplacesValueOn4xx`: the existing "shows the server's refusal of a refresh, e.g. a deleted lobby" test, on `refresh`.
+- `frontend/src/live/PausedNotice.test.tsx`: `showsTextWhenStale`; `emptyWhenLiveAndNotStale`.
+- `frontend/src/features/dashboard/Dashboard.live.test.tsx`: `failedLiveReloadKeepsLobbiesAndShowsNotice`; `noticeClearsOnNextLoad`.
+- `frontend/src/features/lobbies/Lobbies.live.test.tsx`: `failedLiveReloadKeepsLineUpAndShowsNotice`.
+- `frontend/src/features/lobbies/LobbyDetailPage.live.test.tsx`: `failedLiveReloadKeepsLobbyAndShowsNotice`; `deletedLobbyShowsLobbyGone` stays (the 4xx path).
+- Write path: `frontend/src/features/lobbies/LobbyDetailPage.test.tsx`: `failedReloadAfterJoinShowsError` (join succeeds, the reload gets 503: the error alert shows, no old lobby, no notice); `frontend/src/features/dashboard/Dashboard.test.tsx`: `failedReloadAfterCreateShowsError`.
+
+**REQ-0017 wording (for the product owner, not changed here).** Replace the sentence "A lost connection shows a notice and keeps the last data." with: "A lost connection, or a reload after a change that fails with the server unreachable or with a server error, keeps the last data and shows the paused notice until the screen loads again. A refusal by the server, such as a lobby that was deleted or a membership that ended, replaces the data at once. A reload after the viewer's own save that fails shows an error with a retry instead of the old data."
+
+**Glossary (architect, follow-up, not changed here).** `Paused notice` in CLAUDE.md now also covers a failed live reload that keeps the data. `Refresh` (write) and `live reload` are two different rules; the glossary should name them when the architect next edits CLAUDE.md.
+
+**Consequences.** The reviewer's BLOCKER is resolved: a failed write reload is visible as an error, and a failed live reload is visible as the notice. The 4xx rule applies to all screens once, in `useLoad`, so no hook needs its own status code. Two functions instead of a flag keep each call site readable: a call says what it is.
+
+**Alternatives considered.**
+- **Keep the value on every failed refresh and show the notice for writes too.** Rejected: the notice means live updates are paused, which is not true after a failed save reload. The notice would also be shown on a screen where the user just saved.
+- **Keep the value on writes and show an inline message beside it.** Rejected: a second message type on every screen, and the data is stale in the screen the user just changed. The error state with retry is one existing component.
+- **Map the lobby 404 by status in `useLobby`.** Rejected: the keep or replace rule is then in two places, and the status says less than the error code the hook already maps.
+- **Retry a failed live reload on a timer.** Rejected for now: the next stream open (within about 10 minutes) and any signal already retry, so a timer adds code for no gain.
+- **Replace the value on every failed live reload, as a 4xx does.** Rejected: a 5xx or a dropped stream would clear the screen, which REQ-0017 forbids.

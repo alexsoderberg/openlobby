@@ -207,6 +207,8 @@
   --width-dialog: min(var(--content-width), calc(100vw - var(--space-4)));
   --height-dialog: calc(100dvh - var(--space-4));
   --width-edge: 2px;
+  /* The change bar of a Change marker (REQ-0017): wider than an edge, so it reads beside the outline of my lobby. */
+  --width-change-bar: 0.25rem;
   --size-sheet-max: 70dvh;
   /* The add-goal results scroll inside the panel past this height, so a long drop list keeps Close in reach. */
   --size-goal-results-max: 28rem;
@@ -472,12 +474,16 @@ a:where(:not([data-slot="button"])) {
 
 /* Hover only where a pointer can hover, so a tap on a phone leaves nothing lit. */
 @media (hover: hover) and (pointer: fine) {
-  [data-slot="button"]:not(:disabled, [data-variant="primary"]):hover::after {
+  [data-slot="button"]:not(
+      :disabled,
+      [aria-disabled="true"],
+      [data-variant="primary"]
+    ):hover::after {
     opacity: 1;
   }
 }
 
-[data-slot="button"]:not(:disabled):active {
+[data-slot="button"]:not(:disabled, [aria-disabled="true"]):active {
   transform: translateY(var(--offset-button-sink));
 }
 
@@ -3675,7 +3681,7 @@ main:focus {
   }
 
   /* No sink on press. */
-  [data-slot="button"]:not(:disabled):active {
+  [data-slot="button"]:not(:disabled, [aria-disabled="true"]):active {
     transform: none;
   }
 
@@ -3684,6 +3690,69 @@ main:focus {
     opacity: 1;
     transform: none;
   }
+}
+
+/* Change marker (REQ-0017, ADR 0019 point 8): a change bar in the text colour on the leading edge of a changed
+   Line-up row, running order block or Next up band, and the word "Updated" on the row and the band. Not signal
+   (ADR 0028 section 16.4). The bar is a layer that fades by opacity: in fast, out slowly, so it settles instead of
+   blinking off. Reduced motion drops the fades (the rule above); JavaScript sets the start and the end either way. */
+.lobby-row::before,
+.next-up-band::before,
+.running-order__block > a::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--width-change-bar);
+  border-start-start-radius: inherit;
+  border-end-start-radius: inherit;
+  background: var(--color-text);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-slow) var(--ease-out);
+}
+
+.lobby-row[data-changed]::before,
+.next-up-band[data-changed]::before,
+.running-order__block[data-changed] > a::before {
+  opacity: 1;
+  transition-duration: var(--duration-fast);
+}
+
+.next-up-band,
+.running-order__block > a {
+  position: relative;
+}
+
+.change-marker {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-2);
+  color: var(--color-text);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--tracking-wide);
+  /* Solid, so the word stays inside the row's top padding. */
+  line-height: var(--line-height-solid);
+  text-transform: uppercase;
+  animation: fade-in var(--duration-fast) var(--ease-out);
+}
+
+/* "No free spot" beside the unavailable Join control of a full lobby (ADR 0019 Amendment 2026-12-05). */
+.no-free-spot {
+  align-self: center;
+  color: var(--color-muted);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-strong);
+}
+
+/* Paused notice (REQ-0017): a quiet line, not an alert. The status region stays empty without it. */
+.paused-notice p {
+  margin: 0 0 var(--space-3);
+  padding-inline-start: var(--space-2);
+  border-inline-start: var(--width-edge) solid var(--color-rule);
+  color: var(--color-muted);
+  font-size: var(--font-size-small);
 }
 
 .page-heading {
