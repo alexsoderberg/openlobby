@@ -1,5 +1,5 @@
 # 0028. Running order redesign: light tokens, fonts, Top bar, group colour and Orange rule
-Status: Accepted (2026-11-21), amended 2026-11-21: dark theme only; amended 2026-12-02: signal colour Volt and the Signal rule (Amendment 2026-12-02 at the end of this ADR). Section 16 replaces the light palette and parts of sections 1 to 9, 12 to 14. Implements REQ-0029 (Decided). The user's decisions of 2026-11-21 are in sections 12 and 16.
+Status: Accepted (2026-11-21), amended 2026-11-21: dark theme only; amended 2026-12-02: signal colour Volt and the Signal rule (Amendment 2026-12-02 at the end of this ADR); amended 2026-12-06: colour distribution and hierarchy (Amendment 2026-12-06). Section 16 replaces the light palette and parts of sections 1 to 9, 12 to 14. Implements REQ-0029 (Decided). The user's decisions of 2026-11-21 are in sections 12 and 16.
 Amended 2026-12-03 by ADR 0031 (section 5: the group picture replaces the square on the Group card and in the Group view header only; the colour stays elsewhere).
 Amends: ADR 0014, 0015, 0016, 0018, 0021, 0023, 0026 and 0027 (each has an "Amendment 2026-11-21" pointer). Where they differ, this ADR wins.
 
@@ -428,6 +428,39 @@ DECISION, user, 2026-12-03. The look of the tabs does not change: the same colou
 
 1. **One Tab indicator (amends the mechanism of section 16.4 item 5 and section 16.12 item 7).** The mark of the active tab is one element, the Tab indicator (`.tab-bar__indicator`), placed in the active tab's grid column (`--tab-column`), not the fill of the tab item and not an `::after` of the tab. From 760 px it is a 3 px `--color-on-signal` bar at the bottom edge of the tab. Under 760 px it is the signal fill with the `--radius` corners of 16.5. The rules of both items stand: the signal fill is only on the active tab, and the underline is on-signal.
 2. **The Tab indicator slides on a page change.** The browser moves the Tab indicator from the old tab to the new one (view transition name `tab-indicator`, class `tab-move`, timing `--duration-page` and `--ease-out`). The move is done by the browser's own snapshot layer, so no page layout runs. With reduced motion the change is instant, as in section 2.
+
+## Amendment 2026-12-06 (colour distribution and hierarchy)
+DECISION, user, 2026-12-06: the direction "A2 plus A3-lite" of the UI/UX expert. The aim is about 60 % ground, 30 % surface and raised, 10 % signal (REQ-0029 Amendment 2026-12-06, sections A to G). This amendment sets the values. Where it differs from sections 3, 4, 5, 16.2 to 16.5, 16.8 and 16.11 item 1, this amendment wins. Shadows, glass, gradients and the radius rule (16.5, 16.6) do not change.
+
+1. **Tokens (amends 16.2).** `--color-surface` `#2a2521` (was `#201d1a`), `--color-raised` `#38322c` (was `#2b2723`), `--color-rule` `#433c35` (was `#332f2a`), `--color-rule-strong` `#5a524a` (was `#4b453f`), `--color-control-line` `#867d72` (was `#7a7268`). Others unchanged. Checked by WCAG 2 relative luminance (architect, 2026-12-06): text 15.8:1 on ground, 13.0:1 on surface, 10.9:1 on raised; muted 7.3, 6.0 and 5.0:1; control-line 4.5, 3.75 and 3.13:1 on ground, surface and raised (at least 3:1 everywhere); signal 13.9:1 on ground and 11.5:1 on surface. No value needed adjusting. `--color-on-signal` keeps its value; it is no longer used for Top bar text or its underline.
+2. **Signal rule (amends 16.4).** Item 1 (the Top bar background) is removed. Items 2 to 7 keep their numbers, so the references stay. Six uses remain:
+   - 2. The primary button fill (unchanged).
+   - 3. The Now line and the marker of today (unchanged). ASSUMPTION pending the user's answer (REQ-0029 open questions).
+   - 4. The "Next up" eyebrow and the countdown or "Running" label, as text on the Next up band. Still the only signal text.
+   - 5. The active tab: a 3 px `--color-signal` underline under the active tab on the Top bar (the Tab indicator, from 760 px). On a phone the active item of the Tab bar keeps its signal fill with on-signal text. ASSUMPTION pending the user's answer.
+   - 6. A full role slot (unchanged).
+   - 7. My own avatar in a player list (unchanged).
+   The signal-on-surface measure of 16.4 is 11.5:1 now (was 12.72:1). The other rules of 16.4 stand.
+3. **Focus in the Top bar (amends 16.3 and 16.11 item 1).** Inside the Top bar the focus outline is `--color-text`, not `--color-on-signal`, because the bar is no longer signal. Focus is still never signal.
+4. **Top bar (amends section 3 and 16.8).** The Top bar has the `surface` colour role as its background at every width (under 760 px too); the Wordmark, the tabs and the text of the phone bar are `--color-text`. The active tab has the signal underline of item 2.5. My avatar keeps the `--color-ground` fill with text-colour initials (16.8); when it is a control, it has a 1 px `--color-control-line` border (REQ-0029 section A). ASSUMPTION, UI/UX expert confirms: the Top bar has a 1 px `--color-rule` bottom edge, because surface and ground are close (about 1.2:1).
+5. **Next up band (amends 16.2, 16.5, 16.8 and section 4 of the band).**
+   - The band sits on `--color-ground`. It has no fill, no `border-radius` and no edge of its own. It is framed by two 3 px `--color-text` rules, one above and one below its content, spanning the Main area. `--color-surface` is no longer used on it, and the band is removed from the `--radius` list of 16.5.
+   - Lines, top to bottom: the eyebrow (signal), the start time at poster size (`--color-text`), the countdown or "Running" (signal), the date, the time range, the spots, my role slots and the button. It is not a Panel and not a card.
+   - Poster size: one new token `--size-poster`, above the 6 rem ceiling of REQ-0029 item 2. Proposal for the UI/UX expert: `min(12rem, 16vw)`, no floor. The 16vw part keeps the time on one line at 320 px and at 200 % zoom, with no minimum that could overflow. The time is about 4.2 em wide in the 12-hour form ("12:30 PM"); the UI/UX expert measures it in the browser at 320 px and 200 % zoom and adjusts the value if it does not fit. The start time is the largest text of the band on every width.
+   - "Nothing booked" is text colour between the two rules.
+6. **Group colour on Next up (amends section 5 and the Group colour row).** On the Next up band a square in the group's colour is shown beside the group name, at most 1.5 rem wide (ASSUMPTION, UI/UX expert). It is the group's own colour even when the group has a Group picture (ADR 0031: a picture is not shown on Next up). It is the only group colour on the band: no fill, tint or edge.
+7. **Phone running order (amends section 4).** A lobby block on a phone is 1.75 rem high (ASSUMPTION: the exact value is the UI/UX expert's). The tap target is the block and its text row below it together, a box at least 44 px high (`--size-tap`). The block alone is not the tap target.
+8. **Headings (REQ-0029 item 2).** "Home" is never smaller than "This week". The rule is checked on the computed font size, in a test where one can be written, otherwise in review.
+
+Tests that change (the UI/UX expert owns them):
+- `styles/tokens.test.ts`: the expected values of the five tokens in item 1; the text and muted contrast on ground, surface and raised (4.5:1); the control-line contrast (3:1) on ground, surface and raised; the Top bar focus check (lines 112 to 115) now checks `--color-text` against `--color-surface` at 3:1 or more; the expected value of `--size-poster` if it is added to the token list.
+- `styles/signalRule.test.ts`: remove `.top-bar` from the list of signal backgrounds (item 1) and from the on-signal text list; keep `.tab-bar__indicator` as a signal background; the Top bar focus test (lines 128 to 131) asserts `--color-text`, not on-signal; the `color: signal` check stays on the Next up band eyebrow and countdown only.
+- `styles/topBar.test.ts`: review its assertions for the Top bar background and its text colour; the no-signal-bar check stays and the new surface check is added.
+- `styles/runningOrder.test.ts`: the Next up band assertions (fill, edge, radius, the two rules); the phone block height (1.75 rem) and the tap target (44 px).
+- New check or reviewer check: the heading order of item 8.
+- Unchanged: `features/shell/TopBar.test.tsx` (DOM only), `styles/flat.test.ts` (no shadow, glass or blended gradient is added), `styles/pageChange.test.ts`, `styles/zIndex.test.ts`, `styles/selectSheet.test.ts`. `ui/Button.test.tsx` and `ui/Toast.test.tsx` change only if they assert a value that moved.
+
+Open (REQ-0029 open questions, not decided here): the phone Tab bar active item's signal fill (item 2.5), and the signal marker of today (item 2.3). Both are ASSUMPTIONS as written above.
 
 ## Amendments made with this ADR
 Each amended ADR carries a pointer section "Amendment 2026-11-21 (ADR 0028)". The rule of this ADR wins where they differ. ADRs 0014, 0015, 0016, 0018, 0021, 0023, 0026 and 0027.
