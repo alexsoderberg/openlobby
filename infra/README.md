@@ -102,7 +102,9 @@ Known limits, each a shortcut in the ADRs:
 
 ## Smoke test
 
-`make smoke` starts the stack with the development certificate and checks the Nginx configuration, the network members, the login rate limit, that no secret reaches a log and the PostgreSQL logging settings. The test cannot pass until the gateway, auth, calendar and frontend images exist.
+`make smoke` starts the stack with the development certificate and checks the Nginx configuration (including the live updates location), the network members, the login rate limit, the anonymous live updates request, that no secret reaches a log and the PostgreSQL logging settings. The test cannot pass until the gateway, auth, calendar and frontend images exist.
+
+Not automated (gap): the two-client live update check of ADR 0019 L-3 (a change by client B reaches the stream of client A within 5 seconds, through edge). The stream needs a logged-in session, and the smoke test has no Discord login and must not write to the auth database. Check it by hand with two browsers on the test environment after a deploy, as in the Pi steps above.
 
 ## Rollback
 

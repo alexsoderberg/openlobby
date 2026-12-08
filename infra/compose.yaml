@@ -164,6 +164,8 @@ services:
     networks: [data]
 
   calendar:
+    # Run exactly one replica: the live updates hub is in-process, so a change made on another replica never reaches
+    # these streams (ADR 0019 point 8). Do not use `--scale calendar=2`.
     <<: *go-service
     build: &build-calendar
       context: ..
