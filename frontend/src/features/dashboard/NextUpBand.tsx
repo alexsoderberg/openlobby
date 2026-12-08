@@ -3,7 +3,7 @@ import { formatDateTimeRange, formatTime, useMessages } from "../../i18n";
 import { lobbyLabel, RoleSlots } from "../../lobby";
 import { ChangeMarker } from "../../live";
 import { LobbyMembership, lobbyPath } from "../lobbies";
-import { timingText } from "./countdown";
+import { isUpcoming, timingText } from "./countdown";
 import type { DashboardLobby } from "./dashboardLobby";
 
 /**
@@ -27,8 +27,14 @@ export function NextUpBand({
   onUnauthenticated: () => void;
 }) {
   const m = useMessages();
-  const timing = lobby && timingText(m.dashboard, lobby, now);
-  const upcoming = lobby !== undefined && now < Date.parse(lobby.startsAt);
+  const timing = lobby && {
+    text: timingText(m.dashboard, lobby, now),
+    upcoming: isUpcoming(lobby, now),
+  };
+  // "Running" and "Ended" take the eyebrow in place of the countdown (REQ-0029 Amendment 2026-12-06 B).
+  const eyebrow =
+    timing && !timing.upcoming ? timing.text : m.dashboard.nextUpHeading;
+  const countdown = timing?.upcoming ? timing.text : undefined;
   return (
     <section
       className="next-up-band"
@@ -37,13 +43,13 @@ export function NextUpBand({
     >
       {changed && <ChangeMarker />}
       <div className="next-up-band__when">
-        <h2 className="next-up-band__eyebrow">
-          {upcoming || !timing ? m.dashboard.nextUpHeading : timing}
-        </h2>
+        <h2 className="next-up-band__eyebrow">{eyebrow}</h2>
         {lobby ? (
           <>
             <p className="next-up-band__time">{formatTime(lobby.startsAt)}</p>
-            {upcoming && <p className="next-up-band__countdown">{timing}</p>}
+            {countdown && (
+              <p className="next-up-band__countdown">{countdown}</p>
+            )}
           </>
         ) : (
           <p className="next-up-band__empty">{m.dashboard.nothingBooked}</p>

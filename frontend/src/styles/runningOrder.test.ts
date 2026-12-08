@@ -148,6 +148,8 @@ describe("running order layout", () => {
     expect(body(".next-up-band__time")).toContain(
       "font-size: var(--size-poster);",
     );
+    // REQ-0029 Amendment 2026-12-06 B: the time stays on one line at 320px and 200% zoom.
+    expect(body(".next-up-band__time")).toContain("white-space: nowrap;");
     expect(body(".next-up-band__group::before")).toContain(
       "background: var(--group-color, var(--color-raised));",
     );

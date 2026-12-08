@@ -115,7 +115,8 @@ describe("Next up", () => {
 
     const card = await nextUpCard();
     expect(card.getByRole("link", { name: "Overwatch 2" })).toBeTruthy();
-    // The group's colour square sits beside its name (REQ-0029 Amendment 2026-12-06).
+    // The square is drawn by CSS from data-group-color and has no role or text, so the attribute is what to check
+    // (REQ-0029 Amendment 2026-12-06).
     expect(card.getByText("Ranked grind").dataset.groupColor).toBe(
       String(groupColorIndex("g2")),
     );

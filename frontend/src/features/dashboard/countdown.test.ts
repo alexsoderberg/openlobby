@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { en } from "../../i18n/messages/en";
-import { timingText } from "./countdown";
+import { isUpcoming, timingText } from "./countdown";
 
 const START = Date.UTC(2026, 10, 10, 20, 0, 0);
 const END = START + 3_600_000;
@@ -31,5 +31,12 @@ describe("timingText", () => {
 
   it("says Ended from the end", () => {
     expect(timingText(en.dashboard, lobby, END)).toBe("Ended");
+  });
+});
+
+describe("isUpcoming", () => {
+  it("is true before the start and false from the start", () => {
+    expect(isUpcoming(lobby, START - 1)).toBe(true);
+    expect(isUpcoming(lobby, START)).toBe(false);
   });
 });

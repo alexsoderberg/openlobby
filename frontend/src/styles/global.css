@@ -2830,12 +2830,12 @@ main:focus {
   font-family: var(--font-heading);
   font-weight: var(--font-weight-heavy);
   line-height: var(--line-height-solid);
-  text-transform: uppercase;
   font-variant-numeric: tabular-nums;
 }
 
 .next-up-band h2.next-up-band__eyebrow {
   margin-bottom: var(--space-3);
+  text-transform: uppercase;
   font-size: var(--font-size-eyebrow);
   letter-spacing: var(--tracking-eyebrow);
 }
@@ -2852,6 +2852,8 @@ main:focus {
   font-weight: var(--font-weight-black);
   line-height: var(--line-height-figure);
   font-variant-numeric: tabular-nums;
+  /* One line, also "12:30 PM": the vw part of the poster size keeps it inside 320px and 200% zoom. */
+  white-space: nowrap;
 }
 
 .next-up-band__empty {
