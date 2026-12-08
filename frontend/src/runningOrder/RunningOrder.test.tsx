@@ -178,6 +178,14 @@ describe("RunningOrder", () => {
     expect(startOn(at(5, 0))).toBe(en.runningOrder.until(formatTime(at(5, 1))));
   });
 
+  it("lets a phone bar open its lobby, out of the Tab order and hidden from the accessibility tree", () => {
+    renderWeek([lobby("Catan", at(4, 19), at(4, 20))]);
+    const bar = dayGroup(at(4, 0)).querySelector("a.running-order__bar")!;
+    expect(bar.getAttribute("href")).toBe("/groups/g1/lobbies/Catan");
+    expect(bar.getAttribute("tabindex")).toBe("-1");
+    expect(bar.closest("[aria-hidden='true']")).not.toBeNull();
+  });
+
   it("draws the Now line only in today's row, hidden from the accessibility tree", () => {
     renderWeek([
       lobby("Today", at(4, 20), at(4, 21)),

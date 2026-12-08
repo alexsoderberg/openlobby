@@ -21,6 +21,7 @@ import {
   formatWeekdayShort,
 } from "../../i18n";
 import { en } from "../../i18n/messages/en";
+import { groupColorIndex } from "../../groupColor";
 import { fakeApiClient } from "../../test/fakeApiClient";
 import type { GroupsState } from "../groups";
 import { Dashboard } from "./Dashboard";
@@ -114,11 +115,15 @@ describe("Next up", () => {
 
     const card = await nextUpCard();
     expect(card.getByRole("link", { name: "Overwatch 2" })).toBeTruthy();
-    expect(card.getByText(/Ranked grind/)).toBeTruthy();
+    // The group's colour square sits beside its name (REQ-0029 Amendment 2026-12-06).
+    expect(card.getByText("Ranked grind").dataset.groupColor).toBe(
+      String(groupColorIndex("g2")),
+    );
     expect(
       card.getByText(new RegExp(formatWeekdayShort(at(4, 0)))),
     ).toBeTruthy();
-    expect(card.getByText(t.nextUpEyebrow("in 1 h 42 min"))).toBeTruthy();
+    expect(card.getByRole("heading", { name: t.nextUpHeading })).toBeTruthy();
+    expect(card.getByText("in 1 h 42 min")).toBeTruthy();
     expect(card.getByText("3/5 players")).toBeTruthy();
     expect(card.queryByText("Counter-Strike 2")).toBeNull();
   });
@@ -138,7 +143,9 @@ describe("Next up", () => {
     });
 
     const card = await nextUpCard();
-    expect(card.getByText(t.nextUpEyebrow(t.running))).toBeTruthy();
+    expect(card.getByRole("heading", { name: t.running })).toBeTruthy();
+    // Running takes the place of the countdown, so no countdown line shows (REQ-0029 Amendment 2026-12-06).
+    expect(card.queryByText(/^in /)).toBeNull();
     expect(card.getByRole("link", { name: "Catan" })).toBeTruthy();
   });
 
@@ -148,12 +155,12 @@ describe("Next up", () => {
     vi.setSystemTime(NOW);
     renderDashboard({ g1: [lobby("l1", "Catan", at(4, 17), at(4, 19))] });
     const card = await nextUpCard();
-    expect(card.getByText(t.nextUpEyebrow(t.running))).toBeTruthy();
+    expect(card.getByText(t.running)).toBeTruthy();
 
     act(() => vi.setSystemTime(at(4, 19, 1)));
     act(() => vi.advanceTimersByTime(15_000));
 
-    expect(card.getByText(t.nextUpEyebrow(t.ended))).toBeTruthy();
+    expect(card.getByText(t.ended)).toBeTruthy();
     expect(card.getByRole("link", { name: "Catan" })).toBeTruthy();
   });
 
@@ -456,7 +463,7 @@ describe("Next up join and leave", () => {
     );
 
     const card = await nextUpCard();
-    expect(card.getByText(t.nextUpEyebrow(t.running))).toBeTruthy();
+    expect(card.getByText(t.running)).toBeTruthy();
     fireEvent.click(card.getByRole("button", { name: en.lobbyLeave }));
 
     await waitFor(() =>

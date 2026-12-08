@@ -545,8 +545,6 @@ export const en = {
       "Create one on the Group list, or open an invite link from a friend.",
     noGroupsLink: "Go to Groups",
     nextUpHeading: "Next up",
-    // The band's eyebrow: one phrase with the countdown, "Running" or "Ended".
-    nextUpEyebrow: (timing: string) => `Next up, ${timing}`,
     thisWeekHeading: "This week",
     legendLabel: "Groups this week",
     legendYou: "You are in",

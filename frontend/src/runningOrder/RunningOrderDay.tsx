@@ -147,8 +147,12 @@ export function RunningOrderDay({
           )}
           <div className="running-order__bars" aria-hidden="true">
             {segments.map((segment) => (
-              <span
+              // A phone bar opens its lobby too, so the bar and its text row are one tap target; the row's link is
+              // the one for the keyboard and screen readers (ADR 0028 Amendment 2026-12-06 item 7).
+              <a
                 key={segment.lobby.id}
+                href={segment.lobby.href}
+                tabIndex={-1}
                 className="running-order__bar"
                 style={placeOf(segment)}
                 data-group-color={groupColorIndex(segment.lobby.groupId)}
