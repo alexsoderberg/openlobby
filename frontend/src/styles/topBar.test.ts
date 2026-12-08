@@ -103,4 +103,17 @@ describe("Top bar", () => {
     expect(bodyOf('.tab[aria-current="page"]', WIDE)).toContain(weight);
     expect(Number(declarations.get("--font-weight-tab-active"))).toBe(700);
   });
+
+  // The Wordmark reads the same wherever Brand is used: the uppercase sits on .brand, not on each place.
+  it("uppercases the Wordmark on its own class, in every place", () => {
+    expect(bodyOf(".brand")).toMatch(/text-transform:\s*uppercase/);
+    expect(
+      cssRules.filter(
+        ({ selector, body }) =>
+          selector !== ".brand" &&
+          selector.includes(".brand") &&
+          /text-transform/.test(body),
+      ),
+    ).toEqual([]);
+  });
 });
