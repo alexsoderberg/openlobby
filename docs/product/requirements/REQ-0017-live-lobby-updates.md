@@ -1,5 +1,5 @@
 # REQ-0017. Live lobby updates on open screens
-Status: Implemented (2026-12-08: all slices merged, L-1, L-2, L-4 in #204, L-3 in #210)
+Status: Implemented (2026-12-08: all slices merged, L-1 in #187, L-2 in #193, L-4 in #204, L-3 in #210)
 Feature: F-035
 Priority: Should
 
