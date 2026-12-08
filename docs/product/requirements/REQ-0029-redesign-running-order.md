@@ -157,7 +157,7 @@ DECISION, user, 2026-12-08, after a demo of four variants: the user chose varian
 The changes are:
 1. **Mark** (glossary "App icon", "Wordmark"): the App icon mark is the first character of the Wordmark. It is drawn in the signal colour as a shape, never as text. The letters stay in the text colour.
 2. **Size and place**: the mark has the cap height of the letters and sits on their baseline. It does not rise above or drop below the letters.
-3. **Places**: the Wordmark in this form is shown in the Top bar from 760 px, in the phone top bar under 760 px, and on the landing page. Every place where the Wordmark is shown uses this form.
+3. **Places**: the Wordmark in this form is shown in the Top bar from 760 px, in the phone top bar under 760 px, on the landing page, and in the header of the loading, login-required and not-found pages. Every place where the Wordmark is shown uses this form.
 4. **Accessible name**: the accessible name is "OpenLobby". The mark and the visible letters are not read one by one. The visible letters are part of the name (WCAG 2.5.3, Label in Name).
 5. **Signal rule** (item 1a of REQ-0029 Amendment 2026-12-06): one use is added, the App icon mark as the O of the Wordmark. The list grows from six uses to seven. The mark is a shape, not text, so the rule that signal is never text stays true. ADR 0028 is amended by the architect.
 6. **Rejected** (user, 2026-12-08): the mark alone (the name is written nowhere, and the ring reads as a refresh or power symbol); the mark in the text colour (it reads as a styled letter); the mark beside the Wordmark (too wide on phones).
