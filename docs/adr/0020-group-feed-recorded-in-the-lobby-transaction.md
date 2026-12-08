@@ -105,7 +105,8 @@ Gateway: route `GET /api/groups/{groupId}/feed` to `calendar`, session required.
 - The table holds user IDs only, and the names are never stored.
 - The removal job is the only writer that does not hold the group lock, which the reviewer checks against ADR 0006 rule (d).
 
-## Delivery in small PRs
+## Delivery in small PRs (superseded by A11 of Amendment 2026-12-08)
+The table below is the draft of 2026-11-10. It names migration `0008` and the slices F-1 to F-4, which are replaced by A11.
 Build starts after ADR 0017 is finished (its PR6 merged). F-1 changes `application/lobbies.go`. L-1 (ADR 0019, Amendment 2026-12-01) does not, because its signal is a decorator wired in `main.go`, so the two are independent.
 
 | PR | Scope | Owner | Needs |
@@ -151,7 +152,7 @@ Checked against `main` at 274ae8d: the lobby use cases and their transaction, th
 - `Join`: after `SavePlayer`, the events of `JoinEvents`, in order. A kept seat (`save` false) records nothing and returns nil, as now.
 - `Leave`: the `CreatorOf` read is replaced by `tx.LobbyFacts(ctx, groupID, lobbyID, callerID)`, the same one row, now with the names and `IsPlayer`. A missing lobby stays `ErrLobbyNotFound`. After `RemovePlayer` (signature unchanged), the events of `LeaveEvents`.
 - `Delete` and `changeSettings` (game, mode, named activity) record nothing.
-- `LobbyTx` (`application/ports.go`) gains `AddFeedEvent(ctx context.Context, groupID string, event domain.FeedEvent) error`. It is an INSERT in `infrastructure/postgres/lobbies.go`. `SignalAfterCommit` in `main.go` (line 220) wraps the repository and does not change.
+- `LobbyTx` (`application/ports.go`) gains `AddFeedEvent(ctx context.Context, groupID string, event domain.FeedEvent) error`. It is implemented on `lobbyTx` in `infrastructure/postgres/lobbies.go` (one INSERT). The recent read and `DeleteFeedBefore` are in `infrastructure/postgres/feed.go`. The integration tests of all three are in `infrastructure/postgres/feed_test.go`. `SignalAfterCommit` in `main.go` (line 220) wraps the repository and does not change.
 
 **A5. A lobby created full (DECISION, architect).** A lobby created with `maxPlayers` 1 is full at creation. The creator's row is not a join, so no `lobby_full` is recorded. Only `lobby_created` is. REQ-0018 ties "Lobby full" to a join ("directly after the joined event").
 
@@ -166,7 +167,7 @@ Checked against `main` at 274ae8d: the lobby use cases and their transaction, th
 
 **A9. Frontend (point 11, corrected).**
 - Avatar: the component is `Avatar` (`frontend/src/ui/Avatar.tsx`) with `person={{ userId, displayName, hasAvatar }}`, built in ADR 0018 PR A-3 (c5861df). `PersonAvatar` is not used. The 2026-11-18 amendment at the top of this ADR is superseded by this section.
-- Label: `lobbyLabel(event, messages)` in `frontend/src/lobby/lobbyLabel.ts`. A feed event has the fields of `Named`, so it passes as it is, and a null game name gives "Open".
+- Label: `lobbyLabel(lobby: Named, m: Separator)` in `frontend/src/lobby/lobbyLabel.ts` (line 24). `Named` is `Pick<Lobby, "gameName" | "modeName" | "activityName">` and `Separator` is `Pick<Messages, "lobbyLabelSeparator" | "lobbyOpen">`. The call is `lobbyLabel(event, m)` with the feed event, which has the three fields. A null game name gives "Open".
 - Text: the i18n catalog `frontend/src/i18n/messages/en.ts` (ADR 0013): the heading, the empty text and the four event texts. UI text does not use the word "activity".
 - Client: `listGroupFeed(groupId)` in `frontend/src/api/client.ts` (interface, line 109) and `httpApiClient.ts` (line 136), and its row in the method table of `httpApiClient.test.ts` (line 47).
 - Hook: `useGroupFeed(groupId, onUnauthenticated)` in `features/groups/`, the shape of `features/lobbies/useUpcomingLobbies.ts`. It returns `refreshLive` from `useLoad`.
@@ -189,17 +190,16 @@ Checked against `main` at 274ae8d: the lobby use cases and their transaction, th
 |---|---|---|---|
 | F-1a | Migration `0015_group_events.sql` (up, down, the sequence grant, the check). Postgres: `AddFeedEvent` for `lobbyTx`, the recent read, `DeleteFeedBefore`, and the port methods in `ports.go`. Integration tests of A10 (postgres). | backend-expert | none |
 | F-1b | `domain/feed.go` with the rules of A3 and unit tests. `JoinState` and `LobbyFacts` extended with A2 (struct and SQL). Writes in create, join and leave (A4), `Leave` reads `LobbyFacts`. `Feed.RunCleanup` and its `main.go` start (A6). Tests of A10 (domain, application). | backend-expert | F-1a |
-| F-2a | Contract path, schemas and operation in `api/calendar/openapi.yaml`, regenerated Go and TS code, the gateway row of A8, and the gateway contract test. No behaviour. | backend-expert | none; first in the order, so the contract exists before the code |
-| F-2b | `application/feed.go` read use case, `transport/feed.go` handler, `NewRouter` and `main.go` wiring, transport tests of A10. | backend-expert | F-1a, F-2a |
-| F-3 | `GroupFeed` section in the group view (A9: hook, `useGroupChanges`, placement, texts, `Avatar`, label, empty text), client method and its test row. Tests of A10 (`GroupFeed.test.tsx`). | ui-ux-expert | F-2a, F-2b |
+| F-2 | Contract path, schemas and operation in `api/calendar/openapi.yaml`, regenerated Go (`transport/gen/publicapi`) and TS code, the gateway row of A8 and the gateway contract test, the read use case `application/feed.go` (A7), the handler `transport/feed.go` that implements the new operation of the strict server, the `NewRouter` and `main.go` wiring, and the transport tests of A10. Contract and handler go in one PR: `api/calendar/oapi-codegen-public.yaml` has `strict-server: true` and `transport/public.go` asserts the strict interface, so a regenerated contract without the handler does not compile. | backend-expert | F-1a (the reader port and its Postgres implementation) |
+| F-3 | `GroupFeed` section in the group view (A9: hook, `useGroupChanges`, placement, texts, `Avatar`, label, empty text), client method and its test row. Tests of A10 (`GroupFeed.test.tsx`). | ui-ux-expert | F-2 |
 | F-4 | Change marker on new feed entries (A9, `useChangedIds`, `ChangeMarker`), the `ChangeMarker` doc comment. Tests of A10 (`GroupFeed.live.test.tsx`). | ui-ux-expert | F-3 |
 
-Order: F-2a, then F-1a, then F-1b and F-2b (F-2b needs F-1a for the reader), then F-3, then F-4. F-1a and F-2a may run in parallel.
+Order: F-1a first. Then F-1b and F-2 in parallel (F-2 needs the reader of F-1a). Then F-3, then F-4. The contract is not published alone before its handler: F-2 carries both.
 
-**A12. Amendments that apply with this acceptance.**
-- ADR 0006, amendment 2026-11-10 (proposed, line 136) applies now. `group_events` is written under the group lock and removed by the job of A6. That job is the one exception to rule (d), and rule (d) gets `group_events` in its list.
-- ADR 0004, amendment 2026-11-10 (the sentence on feed events, line 217) applies to create, join and leave only (point 2). The other lobby writes record no event.
-- ADR 0002, the route table amendment, gets the feed route in the F-2a PR.
+**A12. Amendments that apply with this acceptance.** Done in the same commit as this amendment (2026-12-08):
+- ADR 0004, amendment 2026-11-10 (line 217): the feed sentence now says that only create, join and leave record feed events, as in A4. The other lobby writes record none.
+- ADR 0006, rule (d) (line 47) lists `group_events`, with the job of A6 as the one exception. The amendment 2026-11-10 (line 136) is marked as applying, since ADR 0020 is Accepted.
+- ADR 0002, the route table amendment, gets the feed route in the F-2 PR (A11).
 
 **A13. Open question (not blocking, for the user).** The lobby link in an event. REQ-0018 records "selecting opens nothing" as an ASSUMPTION, and this ADR builds that. A link later needs the lobby ID in the event: one nullable column in a new migration, with its own decision. No answer is needed before F-1a.
 
