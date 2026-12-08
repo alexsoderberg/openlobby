@@ -34,6 +34,38 @@ check_edge() {
     assert_directive edge "$config" error_log "error_log /dev/stderr emerg;"
     assert_directive edge "$config" access_log "access_log /dev/stdout ol;"
     assert_directive edge "$config" proxy_max_temp_file_size "proxy_max_temp_file_size 0;"
+    check_live_location "$config"
+    # Edge keeps Nginx's default 60-second read timeout, because the heartbeat comes every 25 seconds (ADR 0019, point 6, and Amendment 2026-12-01, point 9).
+    if grep -q 'proxy_read_timeout' <<<"$config"; then fail "edge: proxy_read_timeout is set, the default must stay"; else pass "edge: default proxy_read_timeout"; fi
+}
+
+# The live updates location (ADR 0019 Amendment 2026-12-01, point 9): unbuffered, HTTP/1.1 and no rate limit.
+check_live_location() { # config
+    local live
+    live=$(sed -n '/location = \/api\/live-updates/,/^ *}/p' <<<"$1")
+    if [ -z "$live" ]; then fail "edge: no location = /api/live-updates"; return; fi
+    if grep -qF 'proxy_buffering off;' <<<"$live" && grep -qF 'proxy_http_version 1.1;' <<<"$live"; then
+        pass "edge: live updates location is unbuffered and HTTP/1.1"
+    else
+        fail "edge: live updates location lacks proxy_buffering off or proxy_http_version 1.1"
+    fi
+    if grep -qF 'limit_req' <<<"$live"; then
+        fail "edge: live updates location sets limit_req"
+    else
+        pass "edge: live updates location has no limit_req"
+    fi
+}
+
+# The stream needs a logged-in session. This test has no Discord login, so it checks only that edge passes the
+# anonymous request to the gateway, which answers 401. The two-client check of ADR 0019 L-3 is not automated (infra/README.md).
+check_live_updates() {
+    local headers
+    headers=$(headers_of "$BASE_URL/api/live-updates")
+    if grep -q '^HTTP/[0-9.]* 401' <<<"$headers"; then
+        pass "live updates: anonymous request gets 401 through edge"
+    else
+        fail "live updates: anonymous request through edge is not 401"
+    fi
 }
 
 check_frontend() {
@@ -46,6 +78,7 @@ check_frontend() {
 # PID 1 of the frontend runs as uid 101, the nginx user of the official image (ADR 0008 operations base, item 11).
 check_frontend_user() {
     local uid
+    # shellcheck disable=SC2016 # awk's $2 is for awk, not for the shell
     uid=$(compose exec -T frontend awk '/^Uid:/ {print $2}' /proc/1/status) || { fail "frontend: cannot read PID 1 status"; return; }
     if [ "$uid" = 101 ]; then pass "frontend: PID 1 runs as uid 101"; else fail "frontend: PID 1 runs as uid '$uid', expected 101"; fi
 }
@@ -226,6 +259,7 @@ main() {
     send_secret_requests
     check_error_paths
     check_rate_limit
+    check_live_updates
     check_logs
     if [ "$failures" -gt 0 ]; then echo "$failures check(s) failed" >&2; exit 1; fi
     echo "smoke test passed"

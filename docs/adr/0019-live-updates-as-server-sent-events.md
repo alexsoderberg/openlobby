@@ -1,7 +1,7 @@
 # 0019. Live updates: server-sent events carry a group change signal
 Status: Accepted (2026-12-01)
 Requirement: REQ-0017 (F-035). Used by REQ-0018 (ADR 0020).
-Amended 2026-12-01 (architect check against the code before build): see the Amendment 2026-12-01 and Amendment 2026-12-05 sections at the end of this file. Where they conflict with an earlier point, the later amendment wins.
+Amended 2026-12-01 (architect check against the code before build): see the Amendment 2026-12-01, Amendment 2026-12-05 and Amendment 2026-12-08 sections at the end of this file. Where they conflict with an earlier point, the later amendment wins.
 Amends: ADR 0002 (the gateway streams one route), ADR 0004 (successful lobby writes send a signal), ADR 0008 (one calendar instance, memory and connections), ADR 0009 (one edge location).
 
 ## Context
@@ -265,3 +265,41 @@ Four frontend rules were decided in review of the live updates screens (points 1
 - **Map the lobby 404 by status in `useLobby`.** Rejected: the keep or replace rule is then in two places, and the status says less than the error code the hook already maps.
 - **Retry a failed live reload on a timer.** Rejected for now: the next stream open (within about 10 minutes) and any signal already retry, so a timer adds code for no gain.
 - **Replace the value on every failed live reload, as a 4xx does.** Rejected: a 5xx or a dropped stream would clear the screen, which REQ-0017 forbids.
+
+## Amendment 2026-12-08 (L-3: the two-client check is manual after deploy)
+
+The L-3 smoke test cannot log in, so its two-client check cannot run in the smoke test. Point 12 and the L-3 row of Amendment 2026-12-01, point 10, are changed as below. Where this section and an earlier point differ, this section wins.
+
+**1. Decision.** The "two clients through edge" check of L-3 is a manual check after deploy (section "Manual check after deploy" below). No automated two-session test is built. The smoke test (`infra/smoke-test.sh`) keeps the edge checks: the location config of `/api/live-updates` (`proxy_buffering off`, `proxy_http_version 1.1`, no `limit_req`, no `proxy_read_timeout`) and an anonymous request to `/api/live-updates` through edge, which gets 401.
+
+**2. Why.** A two-client test needs two logged-in sessions. The smoke test has no login. Getting a session without Discord would need either a test login path in `auth`, a second way to get a session in the service that guards login, or a smoke test that writes session rows into the `auth` database, which no service may do (CLAUDE.md, own data). That is a security risk for one check, so it is not built (YAGNI). The rest of the path is tested automatically: the signal after commit, the membership rule, the hub, the gateway stream and its flush (Amendment 2026-12-01, point 13 and point 14.3). What only a real run with a logged-in stream through the real edge shows is the manual check.
+
+**3. Record (DECISION/record, user, 2026-12-08).** The user ran the two-browser check below on 2026-12-08 against the deployed app and confirmed that live updates work. The time from change to display was not recorded. The next manual check records it.
+
+**4. Consequences.**
+- A break in the logged-in stream that the edge checks and the unit tests do not catch is found by the manual check after deploy, not by the pipeline.
+- The most likely cause of a broken stream, buffering or a limit at the edge, is still caught by the smoke test at deploy.
+- The first bullet of Consequences ("The DevOps smoke test checks it through edge with two clients") and its fourth bullet ("the smoke test catches this at deployment") are replaced by the manual check. Point 12 ("The smoke test covers it (L-3)") means the edge checks of point 1 above.
+
+**5. Alternatives considered.**
+- **Automated two-session test with a test login path in `auth`.** Rejected: a second way to get a session without Discord, for one check.
+- **Automated test that inserts sessions into the `auth` database.** Rejected: a service would write another service's data, and the smoke test would need database access.
+- **No check of the logged-in path.** Rejected: it is the only check of the real stream through edge.
+
+## Manual check after deploy
+
+**When.** After each deploy that changes the live updates path: the edge location of `/api/live-updates` (`infra/edge/app.inc` or the Pi host nginx block), the gateway or calendar live route or hub, or the session handling in `auth`. Also after the first deploy of L-2 and L-3.
+
+**Who and what.** One person with two Discord accounts that are members of the same group on the deployed host. Two members, not one account in two windows: the viewer's own change also shows the Change marker (Amendment 2026-12-01, point 11), so the check must use a second member.
+
+**Steps.**
+1. Open the deployed app in two browsers, or in one normal window and one private window. Log in as two different members of the same group.
+2. Both open the same group's Group view. Wait a few seconds. The Paused notice must not show.
+3. In the second browser, create a lobby in the group, or join an open lobby of it. Start the timer at the click.
+4. In the first browser, without reloading the page, the lobby appears in the Line-up within 5 seconds, with the Change marker on its row.
+5. Record the date, the deployed version, the seconds measured and pass or fail in the deploy notes.
+
+**If it fails.** Check in this order:
+1. In the browser's network tab, the request `GET /api/live-updates` on the first browser stays open with `text/event-stream`, and after step 3 a `groupChanged` event arrives. A `: keep-alive` line comes about every 25 seconds (Amendment 2026-12-01 point 14.1, point 6 of this ADR). If the request closes at once or returns an error, check step 2. If it stays open and the event arrives but the list does not change, the fault is in the frontend (`frontend/src/live/`, UI/UX expert), not in infra.
+2. Edge location: `proxy_buffering off;`, `proxy_http_version 1.1;` and no `limit_req` on `/api/live-updates` in `infra/edge/app.inc` (run `make nginx-test`), and in the Pi host nginx block (the L-2 operator step in `infra/README.md`; check with `nginx -T`). Amendment 2026-12-01, point 9.
+3. One calendar replica: `docker compose ps` shows one `calendar` container (Amendment 2026-12-01, point 8). The calendar log has the startup line `live updates run in process: run one calendar instance`.
