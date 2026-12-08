@@ -1,5 +1,5 @@
 # REQ-0029. Redesign: running order
-Status: Implemented (2026-11-25, merged to `main` in PR #168); Amendment 2026-12-06 Decided, being built (2026-12-08)
+Status: Implemented (2026-11-25, merged to `main` in PR #168); Amendment 2026-12-06 Decided, being built (2026-12-08); Amendment 2026-12-08 Decided (2026-12-08), not yet built
 Feature: F-001, F-002, F-003, F-004, F-010, F-017, F-025, F-028, F-029, F-030, F-032, F-038, F-039, F-041, F-043, F-044, F-045 (all EXTEND, presentation only; no new feature, see Related features)
 Priority: Should
 
@@ -149,6 +149,47 @@ Open questions:
 - DECISION, architect, 2026-12-08: the surface Top bar has a 1 px `--color-rule` bottom edge, because the ground and surface are close in value (about 1.2:1).
 - DECISION, architect, 2026-12-08: the start time is `--size-poster`, `min(12rem, 16vw)`; the group square is 0.875rem (`--size-swatch`); the phone block is 1.75rem (`--size-block-phone`). The line spacing of the band stays the UI/UX expert's call (ASSUMPTION).
 - For the architect (ADR 0028 section 16 amendment, and the glossary in `CLAUDE.md`, which the architect maintains): the Top bar colour role (`surface`, not signal), the Tab indicator on the Top bar (signal, not on-signal), the focus colour inside the Top bar (text colour), the Next up band (ground, two 3 px text-colour rules, no radius), the Signal rule list (six uses), the glossary entries "Top bar", "Tab indicator", "Next up band" (today "surface band") and "Signal rule" (today "the Top bar background"), and the token values of section G. The product owner has not edited them.
+
+## Amendment 2026-12-08 (Wordmark, user decision, binding)
+Status of this amendment: Decided (2026-12-08), not yet built.
+DECISION, user, 2026-12-08, after a demo of four variants: the user chose variant 2a. The App icon mark (the Volt open ring with a dot in its gap, ADR 0030, `frontend/public/icons`) replaces the letter O of the Wordmark. The Wordmark then reads as the mark followed by "PENLOBBY". The rest of the Wordmark does not change: its text is "OpenLobby", shown uppercase by CSS, and the O in "LOBBY" stays a letter.
+
+The changes are:
+1. **Mark** (glossary "App icon", "Wordmark"): the App icon mark is the first character of the Wordmark. It is drawn in the signal colour as a shape, never as text. The letters stay in the text colour.
+2. **Size and place**: the mark has the cap height of the letters and sits on their baseline. It does not rise above or drop below the letters.
+3. **Places**: the Wordmark in this form is shown in the Top bar from 760 px, in the phone top bar under 760 px, and on the landing page. Every place where the Wordmark is shown uses this form.
+4. **Accessible name**: the accessible name is "OpenLobby". The mark and the visible letters are not read one by one. The visible letters are part of the name (WCAG 2.5.3, Label in Name).
+5. **Signal rule** (item 1a of REQ-0029 Amendment 2026-12-06): one use is added, the App icon mark as the O of the Wordmark. The list grows from six uses to seven. The mark is a shape, not text, so the rule that signal is never text stays true. ADR 0028 is amended by the architect.
+6. **Rejected** (user, 2026-12-08): the mark alone (the name is written nowhere, and the ring reads as a refresh or power symbol); the mark in the text colour (it reads as a styled letter); the mark beside the Wordmark (too wide on phones).
+
+Acceptance criteria:
+- Given I am logged in on a window 760 px or wider, when I look at the Top bar, then the Wordmark reads as the Volt open ring with a dot in its gap, followed by the letters "PENLOBBY" in uppercase, and the ring takes the place of the first letter.
+- Given the Wordmark, when I measure the mark, then its height equals the cap height of the letters beside it (within 1 px at 100 % zoom), and its bottom edge sits on the baseline of the letters.
+- Given the Wordmark, when I check its colours, then the mark is `--color-signal` and every letter is `--color-text`. No letter is in signal.
+- Given the mark, when I look at it, then it has no shadow, glow or gradient (item 1), and its shape is the shape of the App icon mark (REQ-0031).
+- Given the mark on the Top bar surface and on the ground of the landing page, when I measure its contrast, then it is at least 3:1 (WCAG 1.4.11).
+- Given I am on a phone (under 760 px), when I look at the phone top bar, then the Wordmark is shown in the same form as in the Top bar from 760 px, with my avatar.
+- Given I am logged out and I open the landing page, when I look at the Wordmark, then it is shown in the same form.
+- Given a screen reader reads the Wordmark on any of these three places, when it announces the Wordmark, then it says "OpenLobby" once. It does not say "penlobby", a letter on its own, or a description of the mark.
+- Given the accessibility tree of the Wordmark, when I check it, then the name is "OpenLobby", the visible letters "PENLOBBY" (in any case) are part of that name, and the mark is hidden from assistive technology.
+- Given a window 320 CSS px wide, when I look at the phone top bar, then the mark, the letters and my avatar fit on one line, and no page scrolls sideways (item 12).
+- Given the text is zoomed to 200 %, when I look at the Wordmark, then the mark and the letters are not cut, the Wordmark stays on one line, and no page scrolls sideways (item 12, WCAG 1.4.4 and 1.4.10).
+- Given the Wordmark at any zoom, when I check the mark's size, then it scales with the letters (a relative unit, never a fixed pixel size).
+
+Out of scope:
+- The App icon files, their sizes and their use as the app icon on the home screen (REQ-0031, ADR 0030). They do not change.
+- The text, the case and the order of the Wordmark and of the Top bar tabs (Home, Groups and You).
+- The mark in any place other than the three places above (the Game logo, a Group picture, the Avatar, the Tab bar).
+- A second mark variant, a light theme, and a new colour token.
+
+Related features:
+- F-001 (Top bar, landing page): the look of the Wordmark only. Extends F-001; no feature is added or changed.
+- REQ-0031 (Installed app, App icon): the mark is the App icon's shape. The App icon is not changed.
+
+Open questions:
+- ASSUMPTION (UI expert, user may change): the stroke weight and the dot of the mark are matched to the weight of the letters at cap height. The shape stays that of the App icon.
+- ASSUMPTION (product owner, user may change): the mark follows `--color-signal`. If the signal value changes, the mark changes with it, as the App icon does (REQ-0031).
+- For the architect: the amendment of ADR 0028 (the Signal rule list, seven uses) and the glossary entry "Wordmark" in `CLAUDE.md` (today: "the text logo"). The product owner has not edited them.
 
 ## Problem
 The app has been reskinned twice (the dark luxury look of 2026-11-03 and the accent changes of REQ-0028). The user rejected the reskin as AI-generated and said that only the colours changed while the layouts stayed the same. The week view is a column grid that does not show how long lobbies are or how the groups' lobbies relate; the Group rail takes a column of the screen for icons; and the Next up card is a box beside the week. The user wants a real redesign of the structure and the look, with a clear visual idea that is not generic.
