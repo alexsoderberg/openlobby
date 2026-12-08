@@ -92,6 +92,16 @@ describe("design tokens", () => {
     },
   );
 
+  // The mark of the Wordmark is a graphical object on the Top bar and the landing page (ADR 0028 Amendment 2026-12-08).
+  it.each(["--color-surface", "--color-ground"])(
+    "the Wordmark mark stands out at 3:1 or more on the Top bar surface and on the ground (WCAG 1.4.11)",
+    (plate) => {
+      expect(
+        contrastRatio(solid("--color-signal"), solid(plate)),
+      ).toBeGreaterThanOrEqual(WCAG_AA_UI);
+    },
+  );
+
   // The 3px signal underline of the active Top bar tab, on the surface Top bar (WCAG 1.4.11).
   it("the active tab underline stands out at 3:1 or more on the Top bar surface", () => {
     expect(

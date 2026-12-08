@@ -11,8 +11,6 @@ import {
 } from "../../api";
 
 export const en = {
-  brandLead: "Open",
-  brandAccent: "Lobby",
   logInWithDiscord: "Log in with Discord",
   logOut: "Log out",
   skipToContent: "Skip to content",
