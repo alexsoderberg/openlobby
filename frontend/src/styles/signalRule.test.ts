@@ -20,6 +20,8 @@ const SIGNAL_USES = new Set([
   // 7. My own avatar in a player list.
   ".player-row--me > .initials-icon",
   '.player-row--me > .initials-icon[data-shows="picture"]',
+  // 8. The App icon mark in the Wordmark (ADR 0028 Amendment 2026-12-08).
+  ".brand__mark",
 ]);
 
 // The rules that may set signal as `color`: item 6, an icon and not text (the check icon of a full role slot), and

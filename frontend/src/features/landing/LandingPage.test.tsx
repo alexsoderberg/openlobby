@@ -23,6 +23,9 @@ describe("LandingPage", () => {
     expect(primary.getAttribute("href")).toBe(LOGIN_HREF);
     const topBar = screen.getByRole("link", { name: en.landing.topBarLogIn });
     expect(topBar.getAttribute("href")).toBe(LOGIN_HREF);
+    expect(
+      screen.getByRole("link", { name: "OpenLobby" }).getAttribute("href"),
+    ).toBe("/");
   });
 
   it("shows the denied-login message for ?loginError=", () => {

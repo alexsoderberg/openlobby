@@ -16,7 +16,7 @@ describe("TopBar", () => {
 
     const banner = within(screen.getByRole("banner"));
     expect(
-      banner.getByRole("link", { name: /Open\s*Lobby/ }).getAttribute("href"),
+      banner.getByRole("link", { name: "OpenLobby" }).getAttribute("href"),
     ).toBe("/");
     expect(screen.getAllByRole("navigation")).toHaveLength(1);
     expect(

@@ -100,6 +100,8 @@
   --space-3: 1rem;
   --space-4: 1.5rem;
   --space-6: 3rem;
+  /* The gap between the mark and the letters of the Wordmark: a sidebearing, so it scales with the letters. */
+  --space-wordmark-mark: 0.06em;
 
   --content-width: 40rem;
 
@@ -362,12 +364,29 @@ a:where(:not([data-slot="button"])) {
   border-bottom: 1px solid var(--color-rule);
 }
 
+/* The Wordmark: uppercase by CSS, not by the text, wherever it is used (ADR 0028 section 2). */
 .brand {
   font-family: var(--font-heading);
   font-size: 1.125rem;
   font-weight: 800;
   color: var(--color-text);
   text-decoration: none;
+  text-transform: uppercase;
+}
+
+/* The App icon mark as the O of the Wordmark, a signal shape (ADR 0028 Amendment 2026-12-08, Signal rule item 8): the
+   cap height of the font in use with the small overshoot a round letter gets, on the baseline. The em fallback is for
+   browsers without the cap unit. */
+.brand__mark {
+  display: inline-block;
+  width: 0.72em;
+  height: 0.72em;
+  width: 1.04cap;
+  height: 1.04cap;
+  margin-right: var(--space-wordmark-mark);
+  vertical-align: baseline;
+  fill: var(--color-signal);
+  stroke: var(--color-signal);
 }
 
 /* A bar that stays at the top; the scroll state is set by the page that uses it. */
@@ -2389,13 +2408,11 @@ a:where(:not([data-slot="button"])) {
   color: var(--color-text);
 }
 
-/* The Wordmark: uppercase by CSS, not by the text (ADR 0028 section 2). */
 .top-bar .brand,
 .landing-topbar .brand {
   font-size: var(--font-size-heading);
   font-weight: 900;
   letter-spacing: 0.01em;
-  text-transform: uppercase;
 }
 
 /* My avatar on the Top bar: a ground square with text-colour initials (ADR 0028 section 16.8). It is a control,
