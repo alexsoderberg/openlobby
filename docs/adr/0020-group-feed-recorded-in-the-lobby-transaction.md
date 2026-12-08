@@ -1,5 +1,5 @@
 # 0020. Group feed: events recorded in the lobby write transaction
-Status: Proposed (2026-11-10)
+Status: Accepted (2026-12-08)
 Requirement: REQ-0018 (F-036). Uses REQ-0016 (ADR 0018, avatars) and REQ-0017 (ADR 0019, the signal).
 Amendment 2026-11-18 (name only): where this ADR says `PersonAvatar`, the component that exists today is `ui/Avatar` (initials). `PersonAvatar` is the name ADR 0018 (Proposed) plans for the Discord picture; it is not built yet.
 Amends: ADR 0004 (rules 6 and 7: what a successful write records), ADR 0006 (new table `group_events`).
@@ -130,3 +130,77 @@ A lobby link in the event (product question below), history beyond 7 days (F-020
 
 ## Open questions
 - Product, for the user: a lobby link in the event. REQ-0018 leaves it open (an event is not a link, ASSUMPTION). The design has no lobby ID in the event, so a link would need one. Not decided here.
+
+## Amendment 2026-12-08 (architect check against the code before build)
+
+Checked against `main` at 274ae8d: the lobby use cases and their transaction, the join and lobby facts rules, the migrations, the contract, the gateway route table, the group view and the live module. REQ-0018 and its decisions were read again. Where this section differs from the text above, this section governs. Status: Accepted (2026-12-08). The open question at the end does not block the build.
+
+**A1. Migration number.** The next calendar migration is `0015`, not `0008`. `0008_preferred_game_roles.sql` exists and the last one is `0014_group_pictures.sql`. The file is `services/calendar/migrations/0015_group_events.sql`. Point 1 otherwise stands, including the `GRANT USAGE ON SEQUENCE group_events_seq_seq TO calendar`: `infra/postgres/init/10-service-databases.sh` grants table DML only (ADR 0012, amendment 2026-11-02, item 3). The identity sequence of `seq` has that name.
+
+**A2. Lobby facts for the events (replaces point 10).** Two reads under the group lock carry what the events copy:
+- `JoinState` (`domain/lobby.go`) gains `StartsAt`, `GameName`, `ModeName` and `ActivityName`. `selectJoinStateSQL` (`infrastructure/postgres/lobbies.go`, line 21) selects `l.starts_at, l.game_name, l.mode_name, l.activity_name`.
+- `LobbyFacts` (`domain/lobby_settings.go`, line 22) gains the same four fields. `selectLobbyFactsSQL` (line 26) selects the same columns and keeps its `HasGame` column.
+
+**A3. Where the events are derived.** One new file `services/calendar/internal/domain/feed.go` holds the kinds (`lobby_created`, `player_joined`, `player_left`, `lobby_full`, as constants, not strings), `FeedEvent` (kind, `OccurredAt`, `LobbyStartsAt`, the three name fields, `UserID`, nil for `lobby_full`), `FeedRetention` (7 days) and `FeedLimit` (20). The rules of point 2 are pure functions with unit tests:
+- `LobbyCreatedEvent(lobby Lobby, now time.Time) FeedEvent`: the creator is the user.
+- `(s JoinState) JoinEvents(userID string, now time.Time) []FeedEvent`: called only when `CheckJoin` saved the caller. Returns nothing when `s.IsPlayer` (a seat move). Otherwise `player_joined`, followed by `lobby_full` when `s.MaxPlayers != nil` and `s.PlayerCount+1 == *s.MaxPlayers`.
+- `(f LobbyFacts) LeaveEvents(userID string, now time.Time) []FeedEvent`: `player_left` when `f.IsPlayer`, otherwise nothing.
+
+**A4. Writes in the use cases (`application/lobbies.go`).** Each event is written inside the `WithLockedGroup` closure of its change, after the change and before the commit:
+- `Create`: after `tx.InsertLobby`, `lobby_created`.
+- `Join`: after `SavePlayer`, the events of `JoinEvents`, in order. A kept seat (`save` false) records nothing and returns nil, as now.
+- `Leave`: the `CreatorOf` read is replaced by `tx.LobbyFacts(ctx, groupID, lobbyID, callerID)`, the same one row, now with the names and `IsPlayer`. A missing lobby stays `ErrLobbyNotFound`. After `RemovePlayer` (signature unchanged), the events of `LeaveEvents`.
+- `Delete` and `changeSettings` (game, mode, named activity) record nothing.
+- `LobbyTx` (`application/ports.go`) gains `AddFeedEvent(ctx context.Context, groupID string, event domain.FeedEvent) error`. It is an INSERT in `infrastructure/postgres/lobbies.go`. `SignalAfterCommit` in `main.go` (line 220) wraps the repository and does not change.
+
+**A5. A lobby created full (DECISION, architect).** A lobby created with `maxPlayers` 1 is full at creation. The creator's row is not a join, so no `lobby_full` is recorded. Only `lobby_created` is. REQ-0018 ties "Lobby full" to a join ("directly after the joined event").
+
+**A6. Removal job (point 7, the rule stands).** The pattern is in the code already: `blizzardcache.Cache.RunSweeps(ctx)` runs in a goroutine started in `main.go` (line 161) and uses the Clock port. The feed follows that shape. A port `FeedCleaner` in `application/ports.go` has `DeleteFeedBefore(ctx, cutoff time.Time) error`, implemented as `DELETE FROM group_events WHERE occurred_at < $1` in `infrastructure/postgres/feed.go`. `application.Feed.RunCleanup(ctx)` runs once at start and then every `feedCleanupInterval` (1 hour) until ctx ends. `main.go` starts it with `go feed.RunCleanup(ctx)`. The one difference to the sweep is the run at start.
+
+**A7. Read use case (point 8).** `application/feed.go`, type `Feed`. The port `FeedReader` (in `ports.go`) returns the group's events with `UserID` and whether that user is a current member of the group (one query, `group_members` joined in). Order: `requireMember` (ADR 0001 order), then the read outside the lock, then `UserDirectory.Profiles` for the user IDs. `HasAvatar` is `profile.HasAvatar && isMember`, as `Lobbies.Get` does (ADR 0018 point 4). A failed profile lookup is `domain.ErrUnavailable`, which is 503 `service_unavailable`. `NewRouter` in `transport/router.go` gets the `Feed` use case; `main.go` (line 224) passes it.
+
+**A8. Contract, generated code and gateway (point 8, corrected).**
+- `api/calendar/openapi.yaml`: path `/api/groups/{groupId}/feed`, operationId `listGroupFeed` (the style of `listGroupOverviews`), `FeedEvent` as point 8 says. `lobbyStartsAt`, `gameName`, `modeName`, `activityName` are nullable strings and `user` is a nullable `UserRef`. Responses: 200, 404 `group_not_found`, 503 `service_unavailable` (as `/api/group-overviews`).
+- Generated: `services/calendar/internal/transport/gen/publicapi/gen.go` (oapi-codegen, `transport/gen/generate.go`) and `frontend/src/api/gen/calendar.ts`.
+- Gateway: one row in `services/gateway/internal/transport/router.go` next to the group routes (around line 143): `GET /api/groups/{groupId}/feed`, `calendarUpstream`, `session: true`. The route table is explicit, and `TestRouteTableMatchesTheContracts` (`routes_contract_test.go`) checks it against the contract. The row and the contract are one PR.
+
+**A9. Frontend (point 11, corrected).**
+- Avatar: the component is `Avatar` (`frontend/src/ui/Avatar.tsx`) with `person={{ userId, displayName, hasAvatar }}`, built in ADR 0018 PR A-3 (c5861df). `PersonAvatar` is not used. The 2026-11-18 amendment at the top of this ADR is superseded by this section.
+- Label: `lobbyLabel(event, messages)` in `frontend/src/lobby/lobbyLabel.ts`. A feed event has the fields of `Named`, so it passes as it is, and a null game name gives "Open".
+- Text: the i18n catalog `frontend/src/i18n/messages/en.ts` (ADR 0013): the heading, the empty text and the four event texts. UI text does not use the word "activity".
+- Client: `listGroupFeed(groupId)` in `frontend/src/api/client.ts` (interface, line 109) and `httpApiClient.ts` (line 136), and its row in the method table of `httpApiClient.test.ts` (line 47).
+- Hook: `useGroupFeed(groupId, onUnauthenticated)` in `features/groups/`, the shape of `features/lobbies/useUpcomingLobbies.ts`. It returns `refreshLive` from `useLoad`.
+- Reload: the feed component calls `useGroupChanges([groupId], refreshLive)` itself. `GroupDetails` does not subscribe, and `Lobbies.tsx` (line 48) reloads only the lobbies (ADR 0019, point on the group view). Without this call the feed would not refresh.
+- Placement (REQ-0025, DECISION 2026-11-14; REQ-0028 item 7): in `GroupDetails.tsx` the side column holds the feed directly after `MemberList`, then `GroupPictureSettings` for admins, then `footerAction` (Leave group, always last). Below 98rem the side column sits below the lobbies, so the feed comes after the members there too.
+- Change marker (point 11, corrected): the new entries are the IDs that `useChangedIds(events)` returns (`frontend/src/live/useChangedIds.ts`, ADR 0019 point 11). The feed line gets `data-changed` and renders `<ChangeMarker />`. No separate ID diff is written. `useLoad` keeps the unchanged event objects, as it does for lobbies, and events never change, so a changed object means a new event. The doc comment of `ChangeMarker.tsx` names the Line-up and the Next up band; F-4 adds the feed line there.
+- Signal rule: the marker is text in the text colour (its CSS is checked by the UI expert). The feed uses no signal text.
+
+**A10. Tests (names).** Go, in the files named:
+- `domain/feed_test.go`: `TestJoinRecordsPlayerJoined`, `TestJoinFillingLobbyRecordsLobbyFull`, `TestJoinWithoutLimitRecordsNoLobbyFull`, `TestSeatMoveRecordsNothing`, `TestLeaveOfPlayerRecordsPlayerLeft`, `TestLeaveOfNonPlayerRecordsNothing`, `TestCreateRecordsLobbyCreatedOnly`, `TestCreateFullLobbyRecordsNoLobbyFull`.
+- `application/feed_test.go` (fakes as in `lobbies_test.go`): `TestJoinWritesEventsInTheSameTransaction`, `TestFailedEventWriteFailsTheJoin`, `TestDeniedWriteWritesNoEvent`, `TestDeleteWritesNoEvent`, `TestFeedReadMarksAvatarOnlyForCurrentMembers`, `TestFeedReadLookupFailureIsUnavailable`, `TestLeaverLineKeepsName`, `TestRunCleanupRunsAtStartAndEachInterval` (fake clock).
+- `infrastructure/postgres/feed_test.go` (integration, runtime role): `TestRuntimeRoleInsertsGroupEvent` (the sequence grant), `TestRolledBackWriteLeavesNoEvent`, `TestFeedOrderIsOccurredAtThenSeq`, `TestFeedLimitIsTwenty`, `TestDeleteFeedBeforeKeepsNewerEvents`, `TestDeletingGroupRemovesEvents`.
+- `transport/feed_test.go`: `TestListGroupFeedNotFoundForNonMember`, `TestListGroupFeedNotFoundForMalformedGroupID`, `TestListGroupFeedUnavailableWhenAuthIsDown`, `TestListGroupFeedEmptyArray`.
+- Gateway: the existing `TestRouteTableMatchesTheContracts`.
+- Frontend, camelCase `it(...)` as in `Lobbies.live.test.tsx`: `GroupFeed.test.tsx` (each kind's text, "Open", no link, the empty text, the start time of the lobby, the Avatar); `GroupFeed.live.test.tsx` (`feedNewEntryCarriesChangeMarker`, `unchangedFeedNotRerendered`, `firstLoadHasNoMarker`, `feedRefreshesOnGroupChange`). `unchangedFeedNotRerendered` is listed under `Lobbies.live.test.tsx` in ADR 0019 L-4; it belongs to the feed file.
+
+**A11. PR slices and owners (replaces the table of "Delivery in small PRs").** Every PR is one owner and is reviewed once the requirement is complete (CLAUDE.md, workflow step 5).
+
+| PR | Scope | Owner | Needs |
+|---|---|---|---|
+| F-1a | Migration `0015_group_events.sql` (up, down, the sequence grant, the check). Postgres: `AddFeedEvent` for `lobbyTx`, the recent read, `DeleteFeedBefore`, and the port methods in `ports.go`. Integration tests of A10 (postgres). | backend-expert | none |
+| F-1b | `domain/feed.go` with the rules of A3 and unit tests. `JoinState` and `LobbyFacts` extended with A2 (struct and SQL). Writes in create, join and leave (A4), `Leave` reads `LobbyFacts`. `Feed.RunCleanup` and its `main.go` start (A6). Tests of A10 (domain, application). | backend-expert | F-1a |
+| F-2a | Contract path, schemas and operation in `api/calendar/openapi.yaml`, regenerated Go and TS code, the gateway row of A8, and the gateway contract test. No behaviour. | backend-expert | none; first in the order, so the contract exists before the code |
+| F-2b | `application/feed.go` read use case, `transport/feed.go` handler, `NewRouter` and `main.go` wiring, transport tests of A10. | backend-expert | F-1a, F-2a |
+| F-3 | `GroupFeed` section in the group view (A9: hook, `useGroupChanges`, placement, texts, `Avatar`, label, empty text), client method and its test row. Tests of A10 (`GroupFeed.test.tsx`). | ui-ux-expert | F-2a, F-2b |
+| F-4 | Change marker on new feed entries (A9, `useChangedIds`, `ChangeMarker`), the `ChangeMarker` doc comment. Tests of A10 (`GroupFeed.live.test.tsx`). | ui-ux-expert | F-3 |
+
+Order: F-2a, then F-1a, then F-1b and F-2b (F-2b needs F-1a for the reader), then F-3, then F-4. F-1a and F-2a may run in parallel.
+
+**A12. Amendments that apply with this acceptance.**
+- ADR 0006, amendment 2026-11-10 (proposed, line 136) applies now. `group_events` is written under the group lock and removed by the job of A6. That job is the one exception to rule (d), and rule (d) gets `group_events` in its list.
+- ADR 0004, amendment 2026-11-10 (the sentence on feed events, line 217) applies to create, join and leave only (point 2). The other lobby writes record no event.
+- ADR 0002, the route table amendment, gets the feed route in the F-2a PR.
+
+**A13. Open question (not blocking, for the user).** The lobby link in an event. REQ-0018 records "selecting opens nothing" as an ASSUMPTION, and this ADR builds that. A link later needs the lobby ID in the event: one nullable column in a new migration, with its own decision. No answer is needed before F-1a.
+
+**A14. Not built now (unchanged, plus).** No `lobby_full` at creation (A5). No backfill of the feed. No link (A13).
