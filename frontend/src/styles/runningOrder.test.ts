@@ -84,7 +84,7 @@ describe("running order layout", () => {
       body(".running-order__create:hover::before", FINE_POINTER),
     ).toContain("opacity: 1;");
     expect(() => body(".running-order__create:hover::before")).toThrow();
-    // On phones the bars over it take their own clicks, so a booked time opens nothing.
+    // On phones the bars over it take their own clicks, so a booked time opens its lobby.
     expect(body(".running-order__bar")).toContain("pointer-events: auto;");
   });
 
@@ -122,6 +122,37 @@ describe("running order layout", () => {
       expect(body(`[data-group-color="${index}"]`)).toBe(
         ` --group-color: var(--color-group-${index}); `,
       );
+  });
+
+  // ADR 0028 Amendment 2026-12-06 item 7.
+  it("draws a phone block 1.75rem high, and its text row at least 44px", () => {
+    expect(token("--size-block-phone")).toBe("1.75rem");
+    expect(body(".running-order__bar")).toContain(
+      "height: var(--size-block-phone);",
+    );
+    expect(token("--size-tap")).toBe("2.75rem");
+    expect(body(".running-order__block > a")).toContain(
+      "min-height: var(--size-tap);",
+    );
+  });
+
+  // ADR 0028 Amendment 2026-12-06 item 5.
+  it("sets the Next up band on the ground between two 3px text rules, with no fill, edge or radius", () => {
+    const band = body(".next-up-band");
+    expect(band).toContain(
+      "border-block: var(--width-rule-heavy) solid var(--color-text);",
+    );
+    expect(band).not.toMatch(/background|border-radius|box-shadow/);
+    expect(() => body(".next-up-band", WIDE)).not.toThrow();
+    expect(body(".next-up-band", WIDE)).not.toMatch(/background|border/);
+    expect(body(".next-up-band__time")).toContain(
+      "font-size: var(--size-poster);",
+    );
+    // REQ-0029 Amendment 2026-12-06 B: the time stays on one line at 320px and 200% zoom.
+    expect(body(".next-up-band__time")).toContain("white-space: nowrap;");
+    expect(body(".next-up-band__group::before")).toContain(
+      "background: var(--group-color, var(--color-raised));",
+    );
   });
 
   it("takes every weight and line height of Home's rules from a token", () => {

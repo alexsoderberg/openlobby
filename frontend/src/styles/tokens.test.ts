@@ -29,7 +29,7 @@ describe("design tokens", () => {
     );
   });
 
-  it("has the values of section 16.2", () => {
+  it("has the values of section 16.2, as amended 2026-12-06", () => {
     expect(
       Object.fromEntries(
         [
@@ -50,11 +50,11 @@ describe("design tokens", () => {
       ),
     ).toEqual({
       "--color-ground": "#161412",
-      "--color-surface": "#201d1a",
-      "--color-raised": "#2b2723",
-      "--color-rule": "#332f2a",
-      "--color-rule-strong": "#4b453f",
-      "--color-control-line": "#7a7268",
+      "--color-surface": "#2a2521",
+      "--color-raised": "#38322c",
+      "--color-rule": "#433c35",
+      "--color-rule-strong": "#5a524a",
+      "--color-control-line": "#867d72",
       "--color-text": "#f2ede5",
       "--color-muted": "#aaa298",
       "--color-signal": "#c6f03a",
@@ -81,7 +81,8 @@ describe("design tokens", () => {
     },
   );
 
-  // Signal is text only on the Next up band, a surface (section 16.4 item 4), and an icon on the ground or a surface.
+  // Signal is text only on the Next up band, which sits on the ground (ADR 0028 Amendment 2026-12-06 item 2.4), and
+  // an icon on the ground or a surface.
   it.each(["--color-ground", "--color-surface"])(
     "signal reads at 4.5:1 or more on %s",
     (plate) => {
@@ -90,6 +91,13 @@ describe("design tokens", () => {
       ).toBeGreaterThanOrEqual(WCAG_AA_TEXT);
     },
   );
+
+  // The 3px signal underline of the active Top bar tab, on the surface Top bar (WCAG 1.4.11).
+  it("the active tab underline stands out at 3:1 or more on the Top bar surface", () => {
+    expect(
+      contrastRatio(solid("--color-signal"), solid("--color-surface")),
+    ).toBeGreaterThanOrEqual(WCAG_AA_UI);
+  });
 
   it("reads on-signal text on the signal fill at 4.5:1 or more", () => {
     expect(
@@ -109,11 +117,16 @@ describe("design tokens", () => {
     },
   );
 
-  // The Top bar takes an on-signal focus ring, since the text colour is under 3:1 there.
-  it("the focus ring on the Top bar stands out at 3:1 or more on signal", () => {
+  // The Top bar is surface, so it keeps the text-colour focus ring (ADR 0028 Amendment 2026-12-06 item 3).
+  it("the focus ring on the Top bar stands out at 3:1 or more on its surface", () => {
     expect(
-      contrastRatio(solid("--color-on-signal"), solid("--color-signal")),
+      contrastRatio(solid("--color-text"), solid("--color-surface")),
     ).toBeGreaterThanOrEqual(WCAG_AA_UI);
+  });
+
+  // No floor, so the 12-hour time fits at 320px and 200% zoom; above the 6rem ceiling of REQ-0029 item 2.
+  it("sets the poster size of the Next up time", () => {
+    expect(token("--size-poster")).toBe("min(12rem, 16vw)");
   });
 
   // A block stands out from the page (REQ-0029, WCAG 1.4.11).

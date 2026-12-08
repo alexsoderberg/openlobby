@@ -9,14 +9,13 @@ const AS_COLOUR = /(^|[;\s])color:\s*var\(--color-signal\)/;
 
 // The rules of global.css that may fill or ring with signal, by the item of the list they serve.
 const SIGNAL_USES = new Set([
-  // 1. The Top bar, at every width.
-  ".top-bar",
+  // 1. Removed: the Top bar is surface (ADR 0028 Amendment 2026-12-06 item 2).
   // 2. The header "+" and the floating "+" are primary actions.
   ".plus-button",
   // 3. The Now line and the marker of today.
   ".running-order__now::before",
   '.running-order__heading[aria-current="date"] .running-order__weekday::after',
-  // 5. The active item of the phone Tab bar: its fill is the tab indicator.
+  // 5. The tab indicator: the fill of the active phone Tab bar item, the underline of the active Top bar tab.
   ".tab-bar__indicator",
   // 7. My own avatar in a player list.
   ".player-row--me > .initials-icon",
@@ -28,7 +27,7 @@ const SIGNAL_USES = new Set([
 const COLOURS = new Set([
   ".badge--full > .role-slot-check",
   ".player-group h3 > .role-slot-check",
-  ".next-up-band h2.next-up-band__eyebrow",
+  ".next-up-band h2.next-up-band__eyebrow, .next-up-band__countdown",
 ]);
 
 const body = (selector: string) => {
@@ -102,7 +101,6 @@ describe("Signal rule", () => {
   });
 
   it.each([
-    ".top-bar",
     ".plus-button",
     '.tab[aria-current="page"]',
     ".player-row--me > .initials-icon",
@@ -125,11 +123,16 @@ describe("Signal rule", () => {
     );
   });
 
-  // The text colour is under 3:1 on signal, so the one signal surface with focusable items takes on-signal.
-  it("draws the focus ring on the Top bar in on-signal", () => {
-    expect(body(".top-bar :focus-visible")).toMatch(
-      /outline-color:\s*var\(--color-on-signal\)/,
-    );
+  // The Top bar is surface, so it keeps the global text-colour ring and has no ring of its own.
+  it("leaves the focus ring on the Top bar in the text colour", () => {
+    expect(
+      cssRules.filter(({ selector }) => selector.startsWith(".top-bar :focus")),
+    ).toEqual([]);
+  });
+
+  it("keeps signal off the Top bar and its text", () => {
+    expect(body(".top-bar")).not.toMatch(SIGNAL);
+    expect(body(".top-bar")).not.toMatch(/--color-on-signal/);
   });
 
   it("checks checkboxes and radios in the text colour", () => {
