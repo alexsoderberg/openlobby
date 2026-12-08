@@ -165,7 +165,8 @@ services:
 
   calendar:
     # Run exactly one replica: the live updates hub is in-process, so a change made on another replica never reaches
-    # these streams (ADR 0019 point 8). Do not use `--scale calendar=2`.
+    # these streams (ADR 0019 Amendment 2026-12-01, point 8). Do not use `--scale calendar=2`.
+    # shortcut: in-process hub, upgrade to LISTEN/NOTIFY before running more than one replica
     <<: *go-service
     build: &build-calendar
       context: ..
