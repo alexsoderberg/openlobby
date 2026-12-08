@@ -79,6 +79,75 @@ Open questions:
 ## Amendment 2026-12-03 (Tab indicator, user decision, binding)
 DECISION, user, 2026-12-03. On a page change, the Tab indicator moves to the new tab: the underline of the active tab in the Top bar, and the signal fill of the active item of the Tab bar on a phone. It slides from the old tab to the new one, with the motion of the page transition (item 3). The Top bar and the Tab bar themselves stay still; only the indicator moves. The floating "+" on `/groups` (item 3) now fades with the page. With reduced motion the indicator jumps to the new tab, with no slide and no fade. Timing and easing belong to the design spec. Confirmed on the Raspberry Pi by the user, 2026-12-05: the Tab indicator slides.
 
+## Amendment 2026-12-06 (colour and hierarchy, user decision, binding)
+Status of this amendment: Decided (2026-12-06), not built.
+DECISION, user, 2026-12-06: the user chose the direction the UI/UX expert recommended, "A2 plus A3-lite" ("kör på det som ui experten rekommenderade"). Reasons, from the demo and the user's review: the Volt Top bar uses too much of the signal colour and pulls the eye to the top; the surface Next up band made surface the largest colour (48 % surface against 40 % ground in the demo); the plain variant without these changes read as flat. The aim is a 60-30-10 distribution: about 60 % ground, about 30 % surface and raised, about 10 % signal, where attention is needed. The look is decided here; the token values are the architect's (ADR 0028, see below).
+
+Items that change (the rest of REQ-0029 is unchanged):
+- **Item 1** (tokens): the radius list drops the Next up band (it has no fill and no edge now). The Orange rule list (item 1a, written in item 1) drops the Top bar background and changes use 5 (see item 3 below). Six uses remain.
+- **Item 1a** (signal use list): as above. The signal colour is no longer a Top bar fill and is never a focus colour.
+- **Item 2** (headings): a new heading rule (Home is never smaller than This week).
+- **Item 3** (Top bar): background, text and the active tab mark change. The Tab bar on phones is unchanged except the open question below.
+- **Item 4** (Next up band and phone running order): the band look, the poster time, the countdown line, the running and empty states, and the phone block height.
+- **Item 11** (group colour): the group's square is shown beside the group name on the Next up band.
+
+The changes are binding as Given/When/Then criteria below. Where they differ from the criteria of items 1 to 4 and 11, these criteria apply.
+
+### A. Top bar (item 3)
+- Given I am logged in on a window 760 px or wider, when I see any page, then the Top bar has the `surface` colour role as its background, not the signal colour, at every width, full width at the top of the page.
+- Given the Top bar, when I look at the Wordmark "OpenLobby" and the tabs Home, Groups and You, then they are in the text colour, not in `--color-on-signal`. The Wordmark is shown uppercase by CSS.
+- Given the active tab, when I look at it, then a 3 px underline in `--color-signal` runs under the tab (the Tab indicator, glossary), and the tab keeps its bold weight. Its contrast against the Top bar surface is at least 3:1 (proposed values: about 11:1, WCAG 2 relative luminance; to be checked by the token test).
+- Given the Top bar has focus on an element, when I press Tab, then the focus outline is `--color-text` (item 1), not on-signal, because the bar is no longer signal.
+- Given I am on a phone (under 760 px), when I see the Top bar, then its background is the `surface` colour role and it shows the Wordmark and my avatar only, in the text colour. There is no signal-coloured bar.
+- Given my avatar on the Top bar is a control, when I look at it, then it has a 1 px `--color-control-line` border (at least 3:1 against the surface). Given it is not a control, then no border is needed.
+- Given the Tab indicator, when the page changes, then it slides to the new tab as in Amendment 2026-12-03, unchanged.
+
+### B. Next up band (item 4)
+- Given Home shows a Next up, when I look at the band, then it has no fill (it sits on the `ground` colour), no radius and no edge, and it is framed by two 3 px rules in `--color-text`: one above and one below its content, spanning the full width of the Main area.
+- Given the band, when I read it from top to bottom, then the eyebrow "Next up" (or "Running" or "Ended") is on its own line in signal, the start time follows at poster size, and the countdown (for example "in 2 h 8 min") is on a line of its own in signal (item 1a, use 4). ASSUMPTION: this order; the countdown wording of REQ-0012 stays.
+- Given a window 760 px or wider, when I look at the start time of the band, then it is larger than the 6rem ceiling of item 2, so it is the largest text on the page. Its size scales with the width of the Main area (a relative unit, never a fixed pixel size). ASSUMPTION (UI/UX expert to set the values): at most 12rem.
+- Given a phone under 760 px, when I look at the start time, then it is still the largest text in the band.
+- Given the start time at its largest size, when the page is 320 CSS px wide, or the text is zoomed to 200 % (WCAG 1.4.4 and 1.4.10), then the time stays on one line, is not cut, and no page and no band scroll sideways. Test string: the 12-hour form "12:30 PM" as well as the 24-hour form, so the width budget holds if a 12-hour format is shown.
+- Given the lobby is Running, when the band shows it, then the eyebrow "Running" is in signal and no countdown line is shown; the band keeps its two rules and its order of lines, so it still reads as a band.
+- Given no lobby is upcoming in any group, when Home opens, then the band shows "Nothing booked" in the text colour between its two rules, as REQ-0012 and item 4 say.
+- Given the band shows the lobby's group, when I look at the group name, then a square in the group colour (item 11) is shown beside it, and the group name is shown as text. The square is at most 1.5rem wide (ASSUMPTION, UI/UX expert). It is the only group colour on the band: the band has no group colour fill, tint or edge. The square is the group's own colour even if the group has a Group picture (REQ-0032: a picture is not shown on Next up).
+- Given the band's primary button ("Join lobby" with the signal fill and on-signal text, item 9, use 2), when I look at it, then it is unchanged.
+- Given the countdown ticks, when it changes, then no element pulses or blinks (item 12).
+- Given the text on the band, when I measure its contrast, then the text colour on the `ground` colour, and the signal eyebrow and countdown on the `ground` colour, pass 4.5:1 (token test, `styles/tokens.test.ts`). Measured with the proposed values: signal on ground about 13.9:1.
+
+### C. Phone running order (item 4)
+- Given I am on a phone and a lobby is shown on a day's time axis, when I look at its block, then the block is 1.75rem high (taller than the block height of item 4). ASSUMPTION: "running order bars" means these lobby blocks on the phone band axis. Lanes for overlapping lobbies keep the rule of item 4 and have the same height.
+- Given the block is 1.75rem high, when I press a lobby on the phone, then the tap target is the block and its text row below it together, and it is at least 44 px high (item 12, REQ-0028 item 8). The block alone is not the tap target.
+
+### D. Headings (item 2)
+- Given Home on any width, when I compare the computed font size of the page heading "Home" with the computed font size of the "This week" heading, then "Home" is equal to or larger than "This week". The check is made on the computed style, so that a later CSS change fails the build where a test exists, otherwise in review.
+
+### E. Colour distribution (DECISION, user, 2026-12-06)
+- Given Home at 1440 px wide with the proposed palette, when a reviewer measures a screenshot by area, then the ground is the largest colour, surface and raised together are not larger than the ground (about 60 % ground, about 30 % surface and raised), and the signal colour covers about 10 % or less, used only where item 1a allows it.
+- Given the uses of signal, when I count them, then there are six uses of item 1a: (2) the primary button fill, (3) the Now line and the marker of today, (4) the eyebrow and countdown of the Next up band, (5) the active tab underline on the Top bar and the active phone Tab bar item, (6) a full role slot, (7) my own avatar in a player list. Use 1 (the Top bar background) is removed. The two open questions below may change use 3 and use 5.
+
+### F. Unchanged
+- Items 1 (no box shadow, text shadow, glow, glass, blended gradient or grain), 9 and 10 stand. No blended gradient, tint or glow is added to the Top bar or the band.
+- The Stage dark theme (dark only), the group colour rules of item 11 (never a tint of rows or bands), the Now line, the Tab bar geometry, and the signature detail of item 13.
+
+### G. Colour values (ASSUMPTION, proposal only; the architect decides in ADR 0028 section 16)
+The demo proposes these neutral values: `surface` `#2a2521` (was `#201d1a`), `raised` `#38322c`, `rule` `#433c35`, `rule-strong` `#5a524a`, `control-line` `#867d72`. By the product owner's calculation, `control-line` is about 3.7:1 on `surface` and about 3.1:1 on `raised`, and `signal` is about 11:1 on `surface`. The token test must confirm them. These values are not decided by this requirement.
+
+Out of scope:
+- New feature, data, API field or rule. A new colour token, a light theme or a user setting for colour.
+- Any other change to the Tab bar, the Group view, the lobby page, the You page or the game list. The Top bar's tabs and the Wordmark keep their text and order.
+- The App icon's colour (REQ-0031) and any change to the signal value itself.
+
+Related features:
+- F-001 (Top bar, login page), F-028 (Next up band, Home), F-043 (Group cards are unchanged): look only. No feature is added or changed. Extends F-001 and F-028.
+
+Open questions:
+- DECISION needed from the user: does the active item of the phone Tab bar keep its signal fill with on-signal text? ASSUMPTION: yes, unchanged (item 3, item 1a use 5). If no, the active item is marked by an underline in the text colour, and uses 5 changes again.
+- DECISION needed from the user: does the marker of today in the running order keep the signal colour? ASSUMPTION: yes, unchanged (item 1a use 3). Without the Top bar fill, the signal colour is only shown on the Next up band text, the Now line, the marker, the primary button, the underline, a full role slot and my avatar in the player list.
+- ASSUMPTION (UI/UX expert): whether the bottom edge of the surface Top bar needs a 1 px `--color-rule` or `--color-rule-strong` line to separate it from the ground. The ground and surface are close in value (about 1.2:1), so the edge may be needed for the bar to read as a bar.
+- ASSUMPTION (UI/UX expert): the start-time sizes, the 1.5rem bound of the group square, the 1.75rem phone block height as the exact value, and the line spacing of the band.
+- For the architect (ADR 0028 section 16 amendment, and the glossary in `CLAUDE.md`, which the architect maintains): the Top bar colour role (`surface`, not signal), the Tab indicator on the Top bar (signal, not on-signal), the focus colour inside the Top bar (text colour), the Next up band (ground, two 3 px text-colour rules, no radius), the Signal rule list (six uses), the glossary entries "Top bar", "Tab indicator", "Next up band" (today "surface band") and "Signal rule" (today "the Top bar background"), and the token values of section G. The product owner has not edited them.
+
 ## Problem
 The app has been reskinned twice (the dark luxury look of 2026-11-03 and the accent changes of REQ-0028). The user rejected the reskin as AI-generated and said that only the colours changed while the layouts stayed the same. The week view is a column grid that does not show how long lobbies are or how the groups' lobbies relate; the Group rail takes a column of the screen for icons; and the Next up card is a box beside the week. The user wants a real redesign of the structure and the look, with a clear visual idea that is not generic.
 
