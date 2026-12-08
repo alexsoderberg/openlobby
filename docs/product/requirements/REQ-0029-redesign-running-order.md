@@ -1,5 +1,5 @@
 # REQ-0029. Redesign: running order
-Status: Implemented (2026-11-25, merged to `main` in PR #168)
+Status: Implemented (2026-11-25, merged to `main` in PR #168); Amendment 2026-12-06 Decided, being built (2026-12-08)
 Feature: F-001, F-002, F-003, F-004, F-010, F-017, F-025, F-028, F-029, F-030, F-032, F-038, F-039, F-041, F-043, F-044, F-045 (all EXTEND, presentation only; no new feature, see Related features)
 Priority: Should
 
@@ -80,16 +80,18 @@ Open questions:
 DECISION, user, 2026-12-03. On a page change, the Tab indicator moves to the new tab: the underline of the active tab in the Top bar, and the signal fill of the active item of the Tab bar on a phone. It slides from the old tab to the new one, with the motion of the page transition (item 3). The Top bar and the Tab bar themselves stay still; only the indicator moves. The floating "+" on `/groups` (item 3) now fades with the page. With reduced motion the indicator jumps to the new tab, with no slide and no fade. Timing and easing belong to the design spec. Confirmed on the Raspberry Pi by the user, 2026-12-05: the Tab indicator slides.
 
 ## Amendment 2026-12-06 (colour and hierarchy, user decision, binding)
-Status of this amendment: Decided (2026-12-06), not built.
-DECISION, user, 2026-12-06: the user chose the direction the UI/UX expert recommended, "A2 plus A3-lite" ("kör på det som ui experten rekommenderade"). Reasons, from the demo and the user's review: the Volt Top bar uses too much of the signal colour and pulls the eye to the top; the surface Next up band made surface the largest colour (48 % surface against 40 % ground in the demo); the plain variant without these changes read as flat. The aim is a 60-30-10 distribution: about 60 % ground, about 30 % surface and raised, about 10 % signal, where attention is needed. The look is decided here; the token values are the architect's (ADR 0028, see below).
+Status of this amendment: Decided (2026-12-06), being built now (2026-12-08).
+DECISION, user, 2026-12-06: the user chose the direction the UI/UX expert recommended, "A2 plus A3-lite" ("go with what the UI/UX expert recommended"). Reasons, from the demo and the user's review: the Volt Top bar uses too much of the signal colour and pulls the eye to the top; the surface Next up band made surface the largest colour (48 % surface against 40 % ground in the demo); the plain variant without these changes read as flat. The aim is a 60-30-10 distribution: about 60 % ground, about 30 % surface and raised, about 10 % signal, where attention is needed. The look is decided here; the token values are the architect's (ADR 0028, see below).
 
 Items that change (the rest of REQ-0029 is unchanged):
-- **Item 1** (tokens): the radius list drops the Next up band (it has no fill and no edge now). The Orange rule list (item 1a, written in item 1) drops the Top bar background and changes use 5 (see item 3 below). Six uses remain.
+- **Item 1** (tokens): the radius list drops the Next up band (it has no fill and no edge now). The Signal rule list (item 1a; the Orange rule of 2026-11-21, renamed by Amendment 2026-12-02) drops the Top bar background and changes use 5 (see item 3 below). Six uses remain.
 - **Item 1a** (signal use list): as above. The signal colour is no longer a Top bar fill and is never a focus colour.
 - **Item 2** (headings): a new heading rule (Home is never smaller than This week).
 - **Item 3** (Top bar): background, text and the active tab mark change. The Tab bar on phones is unchanged except the open question below.
 - **Item 4** (Next up band and phone running order): the band look, the poster time, the countdown line, the running and empty states, and the phone block height.
 - **Item 11** (group colour): the group's square is shown beside the group name on the Next up band.
+
+This amendment amends ADR 0028 Amendment 2026-12-03 item 1 and REQ-0029 Amendment 2026-12-02 item 1.
 
 The changes are binding as Given/When/Then criteria below. Where they differ from the criteria of items 1 to 4 and 11, these criteria apply.
 
@@ -124,7 +126,7 @@ The changes are binding as Given/When/Then criteria below. Where they differ fro
 
 ### E. Colour distribution (DECISION, user, 2026-12-06)
 - Given Home at 1440 px wide with the proposed palette, when a reviewer measures a screenshot by area, then the ground is the largest colour, surface and raised together are not larger than the ground (about 60 % ground, about 30 % surface and raised), and the signal colour covers about 10 % or less, used only where item 1a allows it.
-- Given the uses of signal, when I count them, then there are six uses of item 1a: (2) the primary button fill, (3) the Now line and the marker of today, (4) the eyebrow and countdown of the Next up band, (5) the active tab underline on the Top bar and the active phone Tab bar item, (6) a full role slot, (7) my own avatar in a player list. Use 1 (the Top bar background) is removed. The two open questions below may change use 3 and use 5.
+- Given the uses of signal, when I count them, then there are six uses of item 1a: (2) the primary button fill, (3) the Now line and the marker of today, (4) the eyebrow and countdown of the Next up band, (5) the active tab underline on the Top bar and the active phone Tab bar item, (6) a full role slot, (7) my own avatar in a player list. Use 1 (the Top bar background) is removed. Uses 3 and 5 stay as they are (DECISION, user, 2026-12-08, see Open questions).
 
 ### F. Unchanged
 - Items 1 (no box shadow, text shadow, glow, glass, blended gradient or grain), 9 and 10 stand. No blended gradient, tint or glow is added to the Top bar or the band.
@@ -142,8 +144,8 @@ Related features:
 - F-001 (Top bar, login page), F-028 (Next up band, Home), F-043 (Group cards are unchanged): look only. No feature is added or changed. Extends F-001 and F-028.
 
 Open questions:
-- DECISION needed from the user: does the active item of the phone Tab bar keep its signal fill with on-signal text? ASSUMPTION: yes, unchanged (item 3, item 1a use 5). If no, the active item is marked by an underline in the text colour, and uses 5 changes again.
-- DECISION needed from the user: does the marker of today in the running order keep the signal colour? ASSUMPTION: yes, unchanged (item 1a use 3). Without the Top bar fill, the signal colour is only shown on the Next up band text, the Now line, the marker, the primary button, the underline, a full role slot and my avatar in the player list.
+- DECISION, user, 2026-12-08: the active item of the phone Tab bar keeps its signal fill with on-signal text (item 3, item 1a use 5). Closed.
+- DECISION, user, 2026-12-08: the marker of today in the running order keeps the signal colour (item 1a use 3). Closed. Without the Top bar fill, the signal colour is only shown on the Next up band text, the Now line, the marker, the primary button, the underline, a full role slot and my avatar in the player list.
 - ASSUMPTION (UI/UX expert): whether the bottom edge of the surface Top bar needs a 1 px `--color-rule` or `--color-rule-strong` line to separate it from the ground. The ground and surface are close in value (about 1.2:1), so the edge may be needed for the bar to read as a bar.
 - ASSUMPTION (UI/UX expert): the start-time sizes, the 1.5rem bound of the group square, the 1.75rem phone block height as the exact value, and the line spacing of the band.
 - For the architect (ADR 0028 section 16 amendment, and the glossary in `CLAUDE.md`, which the architect maintains): the Top bar colour role (`surface`, not signal), the Tab indicator on the Top bar (signal, not on-signal), the focus colour inside the Top bar (text colour), the Next up band (ground, two 3 px text-colour rules, no radius), the Signal rule list (six uses), the glossary entries "Top bar", "Tab indicator", "Next up band" (today "surface band") and "Signal rule" (today "the Top bar background"), and the token values of section G. The product owner has not edited them.
@@ -175,8 +177,8 @@ EXTEND, not NEW and not DUPLICATE. The redesign changes the look, the placement 
 - Given the colour roles, when I check the text pairings, then every text colour on a surface in the token table of ADR 0028 section 16.2 passes WCAG AA (4.5:1 for normal text). A test checks this (`styles/tokens.test.ts`).
 - Given the design tokens, when I check the radius, then only two radii exist: `--radius` (8 px) on panels, the Next up band, the Group cards, the Create frame, dialogs, the Dropdown list panel (its phone sheet has the top corners), toasts, all buttons, text fields, the Dropdown trigger and the items of the phone Tab bar; and `--radius-sm` (4 px) on running-order blocks, Game chips, tags, the admin marker, Monograms, avatars, the game logo box and colour swatches (ADR 0028 section 16.5). Every `border-radius` uses one of the two tokens; no literal value and no pill. Native controls keep their own rounding. The Top bar, the phone Tab bar itself (edge to edge, ADR 0028 section 16.11 item 7) and the rows that divide content (the line-up rows, the Group list rows, the lists of the You page and the game list) have no radius. No element is fully round.
 - Given any element, when I look at its shadow or glow, then there is no box shadow, text shadow, drop shadow, backdrop blur, glow, sheen, glass, blended gradient or grain, except the dialog scrim and the focus outline below (ADR 0028 section 16.6). Ruled lines may use hard-stop gradients (the hour lines of the running order). The Create frame has no shadow. Floating panels are separated by their surface and a 1 px `--color-rule-strong` border. The dark luxury UI spec of 2026-11-03 keeps its removals: its gradients, glow, grain and serif are not used. Its colours are not the spec either; the Stage tokens are.
-- Given the Gold rule, when I look for gold, then the gold token is removed. Its uses are replaced by the Orange rule below (item 1a).
-- Given the Orange rule (item 1a), when I check each use of signal orange, then it is one of these seven and nothing else (ADR 0028 section 16.4):
+- Given the Gold rule, when I look for gold, then the gold token is removed. Its uses are replaced by the Signal rule below (item 1a; the Orange rule of 2026-11-21).
+- Given the Signal rule (item 1a), when I check each use of signal, then it is one of these seven and nothing else (ADR 0028 section 16.4):
   1. the Top bar background, at every width. The text and the Wordmark on it are `--color-on-signal`;
   2. the background of a primary button, with `--color-on-signal` text;
   3. the Now line and the marker of today in the running order;
@@ -184,7 +186,7 @@ EXTEND, not NEW and not DUPLICATE. The redesign changes the look, the placement 
   5. the active tab: an underline in `--color-on-signal` on the Top bar; the active item of the phone Tab bar has a signal fill with on-signal text;
   6. a full role slot: a check icon in signal, with the count in the text colour. The check icon carries the meaning; signal alone never does;
   7. my own avatar in a player list: a signal fill with on-signal initials.
-- Given signal orange, when I check its use, then it is never text except in item 4 of the Orange rule, and it is never a fill in a Dropdown list (ADR 0028 section 16.4). Counts, the admin marker, the Monogram and the joined marks are in the text colour. Group colours are never used for states or focus.
+- Given signal, when I check its use, then it is never text except in item 4 of the Signal rule, and it is never a fill in a Dropdown list (ADR 0028 section 16.4). Counts, the admin marker, the Monogram and the joined marks are in the text colour. Group colours are never used for states or focus.
 - Given a focus ring, when it is shown on any element, then it is a 2 px outline in `--color-text` with a 2 px offset (ADR 0028 section 16.3). Focus is never signal. Orange alone is not used for focus (WCAG 1.4.11 and 2.4.7).
 - Given the group colour of a block, when I check its text, then the text is `--color-on-group` in every group (ADR 0028 section 16.7).
 - Given a count, when it is shown, then it is in the text colour, with tabular figures (REQ-0028 item 1 stays). A count badge has a neutral background, not signal and not a group colour.
@@ -277,7 +279,7 @@ The concept shows the lobby as one large time block and the facts and settings i
 
 - Given I open a lobby page, when I see the top of the page, then the start time and the end time are in the largest size, the label in big heading type, the group name, and the Spot / max players. The game logo or Monogram is shown before the label at 4rem (REQ-0026 Amendment 2026-11-16; the logo is not a label part).
 - Given a lobby with game roles, when I look at its players, then they are grouped under the role headings as today: each heading shows the role icon, the role name and the count (for example "0/1"; the count in the text colour, REQ-0028 item 1). Each player is a row with the avatar, the name, the "You" tag for me and the preferred-roles note (REQ-0021, REQ-0023). The player who is me has a signal fill on the avatar (Orange rule, item 7).
-- Given a lobby with game roles, when a role slot is full, then it shows the check icon in signal and the count in the text colour (Orange rule, item 6). Open role slots show their count in the text colour.
+- Given a lobby with game roles, when a role slot is full, then it shows the check icon in signal and the count in the text colour (Signal rule, item 6). Open role slots show their count in the text colour.
 - Given the lobby page, when I look at its seat actions, then "Change seat" and "Leave lobby" are shown for me as a player, as the app shows them today (REQ-0015 and REQ-0005). There is no button per seat.
 - Given a lobby with no game role, when I look at its players, then the players are listed in a column of rows, as today (REQ-0005 and REQ-0015).
 - Given a Flex player (REQ-0011), when I look at the players, then "Flex" with the count is shown as a neutral label (REQ-0028 item 1: counts neutral), as the app shows it today.
@@ -312,7 +314,7 @@ The following are not in the mockups. They take the tokens (item 1), the fonts (
 
 ### 10. Avatar, Monogram, logos and covers
 - Given an Avatar of a person (REQ-0016, initials or picture), when it is shown, then it is a square with a radius of 4 px (not round), with initials in Big Shoulders on the raised fill in the text colour (ADR 0028 section 16.8). The glossary row "Avatar" says "round"; the change to square is this requirement's (see Decisions this supersedes).
-- Given my own avatar in a player list, when it is shown, then it has a signal fill with on-signal initials (Orange rule, item 7).
+- Given my own avatar in a player list, when it is shown, then it has a signal fill with on-signal initials (Signal rule, item 7).
 - Given a Monogram (REQ-0026, the initials of a game name), when it is shown, then it is a 2.5rem square with a radius of 4 px, on the raised fill, with initials in the text colour, in the same place as the logo.
 - Given a Game logo (REQ-0026), when it is shown in the redesign's places (the game form, the game list, the game choice, the You page game headings, the lobby page at 4rem, the list rows of the Group view and the Game chips), then it keeps its size from REQ-0026 and ADR 0026 in those places, and sits in a square with a radius of 4 px.
 - Given a week block or a block on Home, when I look at it, then no Game logo is shown (DECISION, user, 2026-11-21: the small logo of REQ-0026 Amendment 2026-11-16 is removed from week blocks). The Monogram is not shown in blocks either.
