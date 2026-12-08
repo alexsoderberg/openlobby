@@ -25,8 +25,9 @@ describe("Brand", () => {
     render(<Brand />);
 
     expect(wordmark().getAttribute("href")).toBe("/");
-    expect(wordmark().textContent).toBe("penLobby");
-    expect("OpenLobby").toContain(wordmark().textContent);
+    // Voice control (WCAG 2.5.3): the letters a person sees are part of the name; CSS sets their case.
+    const name = wordmark().getAttribute("aria-label")!.toLowerCase();
+    expect(name).toContain(wordmark().textContent!.toLowerCase());
   });
 
   it("hides the mark and the letters from assistive technology", () => {

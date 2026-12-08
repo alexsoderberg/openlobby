@@ -116,4 +116,22 @@ describe("Top bar", () => {
       ),
     ).toEqual([]);
   });
+
+  // ADR 0028 Amendment 2026-12-08: the mark is the O at cap height on the baseline, in signal; the letters are text colour.
+  it("draws the Wordmark mark at cap height on the baseline in signal, and its letters in the text colour", () => {
+    const mark = bodyOf(".brand__mark");
+    expect(mark).toMatch(
+      /width:\s*0\.72em;\s*height:\s*0\.72em;\s*width:\s*1\.04cap;\s*height:\s*1\.04cap;/,
+    );
+    expect(mark).toMatch(/vertical-align:\s*baseline/);
+    expect(mark).toMatch(/(^|[;\s])fill:\s*var\(--color-signal\)/);
+    expect(mark).toMatch(/(^|[;\s])stroke:\s*var\(--color-signal\)/);
+    expect(bodyOf(".brand")).toMatch(/(^|[;\s])color:\s*var\(--color-text\)/);
+    expect(
+      cssRules.filter(
+        ({ selector, body }) =>
+          /\.brand(?!__mark)/.test(selector) && /--color-signal/.test(body),
+      ),
+    ).toEqual([]);
+  });
 });
