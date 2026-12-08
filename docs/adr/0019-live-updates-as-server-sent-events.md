@@ -279,7 +279,7 @@ The L-3 smoke test cannot log in, so its two-client check cannot run in the smok
 **4. Consequences.**
 - A break in the logged-in stream that the edge checks and the unit tests do not catch is found by the manual check after deploy, not by the pipeline.
 - The most likely cause of a broken stream, buffering or a limit at the edge, is still caught by the smoke test at deploy.
-- Point 96 ("The DevOps smoke test checks it through edge with two clients") and point 99 ("the smoke test catches this at deployment") are replaced by the manual check. Point 78 ("The smoke test covers it (L-3)") means the edge checks of point 1 above.
+- The first bullet of Consequences ("The DevOps smoke test checks it through edge with two clients") and its fourth bullet ("the smoke test catches this at deployment") are replaced by the manual check. Point 12 ("The smoke test covers it (L-3)") means the edge checks of point 1 above.
 
 **5. Alternatives considered.**
 - **Automated two-session test with a test login path in `auth`.** Rejected: a second way to get a session without Discord, for one check.
@@ -300,6 +300,6 @@ The L-3 smoke test cannot log in, so its two-client check cannot run in the smok
 5. Record the date, the deployed version, the seconds measured and pass or fail in the deploy notes.
 
 **If it fails.** Check in this order:
-1. In the browser's network tab, the request `GET /api/live-updates` on the first browser stays open with `text/event-stream`, and after step 3 a `groupChanged` event arrives. A `: keep-alive` line comes about every 25 seconds (Amendment 2026-12-01 point 14.1, Decision point 6). If the request closes at once or returns an error, check step 2. If it stays open and the event arrives but the list does not change, the fault is in the frontend (`frontend/src/live/`, UI/UX expert), not in infra.
+1. In the browser's network tab, the request `GET /api/live-updates` on the first browser stays open with `text/event-stream`, and after step 3 a `groupChanged` event arrives. A `: keep-alive` line comes about every 25 seconds (Amendment 2026-12-01 point 14.1, point 6 of this ADR). If the request closes at once or returns an error, check step 2. If it stays open and the event arrives but the list does not change, the fault is in the frontend (`frontend/src/live/`, UI/UX expert), not in infra.
 2. Edge location: `proxy_buffering off;`, `proxy_http_version 1.1;` and no `limit_req` on `/api/live-updates` in `infra/edge/app.inc` (run `make nginx-test`), and in the Pi host nginx block (the L-2 operator step in `infra/README.md`; check with `nginx -T`). Amendment 2026-12-01, point 9.
 3. One calendar replica: `docker compose ps` shows one `calendar` container (Amendment 2026-12-01, point 8). The calendar log has the startup line `live updates run in process: run one calendar instance`.

@@ -35,7 +35,7 @@ check_edge() {
     assert_directive edge "$config" access_log "access_log /dev/stdout ol;"
     assert_directive edge "$config" proxy_max_temp_file_size "proxy_max_temp_file_size 0;"
     check_live_location "$config"
-    # Edge keeps Nginx's default 60-second read timeout, because the heartbeat comes every 25 seconds (ADR 0019 Amendment 2026-12-01, point 9 and point 14.2).
+    # Edge keeps Nginx's default 60-second read timeout, because the heartbeat comes every 25 seconds (ADR 0019, point 6, and Amendment 2026-12-01, point 9).
     if grep -q 'proxy_read_timeout' <<<"$config"; then fail "edge: proxy_read_timeout is set, the default must stay"; else pass "edge: default proxy_read_timeout"; fi
 }
 
