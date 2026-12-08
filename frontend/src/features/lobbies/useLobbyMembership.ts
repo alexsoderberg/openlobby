@@ -5,7 +5,7 @@ import { GAME_ROLE_FULL, LOBBY_FULL, LOBBY_NOT_FOUND } from "./lobbyErrors";
 
 export type Membership = Pick<
   Lobby,
-  "id" | "joinedByMe" | "endsAt" | "roleSlots"
+  "id" | "joinedByMe" | "endsAt" | "roleSlots" | "playerCount" | "maxPlayers"
 >;
 
 /** Answers that mean the seats the player saw are out of date, so the lobby is loaded again. */

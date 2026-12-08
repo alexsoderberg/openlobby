@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { GroupSummary } from "../../api";
 import { useNow } from "../../hooks";
 import { useMessages } from "../../i18n";
+import { PausedNotice, useChangedIds, useGroupChanges } from "../../live";
 import { ErrorAlert } from "../../ui";
 import { RunningOrder } from "../../runningOrder";
 import { GROUPS_PATH, type GroupsState } from "../groups";
@@ -77,24 +78,35 @@ function DashboardLobbies({
   onUnauthenticated: () => void;
 }) {
   const m = useMessages();
-  const { state, reload, refresh } = useDashboardLobbies(
+  const { state, stale, reload, refresh, refreshLive } = useDashboardLobbies(
     groups,
     onUnauthenticated,
+  );
+  // A lobby change in any of the user's groups loads all their lobbies again, in place (REQ-0017).
+  useGroupChanges(
+    groups.map(({ id }) => id),
+    refreshLive,
   );
   if (state.status === "loading")
     return <p role="status">{m.dashboard.loading}</p>;
   if (state.status === "error")
     return <ErrorAlert code={state.code} onRetry={reload} />;
   return (
-    <DashboardContent
-      lobbies={state.value}
-      onChanged={refresh}
-      onUnauthenticated={onUnauthenticated}
-    />
+    <>
+      <PausedNotice stale={stale} />
+      <DashboardContent
+        lobbies={state.value}
+        onChanged={refresh}
+        onUnauthenticated={onUnauthenticated}
+      />
+    </>
   );
 }
 
-/** The choice of Next up and the week is made once, at loading. Only the countdown and the Now line keep moving. */
+/**
+ * The choice of Next up and the week is made at each load, the first and every reload. Only the countdown and the
+ * Now line keep moving between loads.
+ */
 function DashboardContent({
   lobbies,
   onChanged,
@@ -106,13 +118,18 @@ function DashboardContent({
 }) {
   const m = useMessages();
   const now = useNow(CLOCK_REFRESH_MS);
-  const [loadedAt] = useState(now);
+  const [loaded, setLoaded] = useState({ lobbies, at: now });
+  if (loaded.lobbies !== lobbies) setLoaded({ lobbies, at: now });
+  const loadedAt = loaded.at;
   const week = thisWeekOf(lobbies, loadedAt);
+  const changedIds = useChangedIds(lobbies);
+  const nextUp = nextUpOf(lobbies, loadedAt);
 
   return (
     <>
       <NextUpBand
-        lobby={nextUpOf(lobbies, loadedAt)}
+        lobby={nextUp}
+        changed={nextUp !== undefined && changedIds.has(nextUp.id)}
         now={now}
         onChanged={onChanged}
         onUnauthenticated={onUnauthenticated}
@@ -121,6 +138,7 @@ function DashboardContent({
         heading={m.dashboard.thisWeekHeading}
         days={week}
         now={new Date(now)}
+        changedIds={changedIds}
       />
       <GroupLegend days={week} />
     </>

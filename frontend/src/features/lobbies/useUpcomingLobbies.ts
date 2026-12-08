@@ -12,6 +12,6 @@ export function useUpcomingLobbies(
     () => api.listUpcomingLobbies(groupId),
     [api, groupId],
   );
-  const { state, reload, refresh } = useLoad(list, onUnauthenticated);
-  return { state: loadViewOf(state), reload, refresh };
+  const { state, ...reloads } = useLoad(list, onUnauthenticated);
+  return { state: loadViewOf(state), ...reloads };
 }

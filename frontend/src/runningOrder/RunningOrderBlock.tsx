@@ -34,8 +34,11 @@ export function placeOf(segment: Segment<RunningOrderLobby>): CSSProperties {
  */
 export function RunningOrderBlock({
   segment,
+  changed,
 }: {
   segment: Segment<RunningOrderLobby>;
+  /** Changed by a live update a moment ago: the block carries the change bar of the Change marker. */
+  changed?: boolean;
 }) {
   const m = useMessages();
   const { lobby, continuesBefore, continuesAfter } = segment;
@@ -61,6 +64,7 @@ export function RunningOrderBlock({
       style={placeOf(segment)}
       data-group-color={groupColorIndex(lobby.groupId)}
       data-mine={lobby.joinedByMe || undefined}
+      data-changed={changed || undefined}
     >
       <a href={lobby.href} aria-label={name}>
         {/* A continuation did not start on this day, so it shows its end instead. */}

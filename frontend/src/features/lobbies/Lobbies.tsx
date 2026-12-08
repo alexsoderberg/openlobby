@@ -1,6 +1,7 @@
 import { useCallback, useState, type ReactNode } from "react";
 import type { Group, Lobby } from "../../api";
 import { usePopover } from "../../hooks";
+import { PausedNotice, useGroupChanges } from "../../live";
 import { useMessages } from "../../i18n";
 import type { CreateOn } from "../../runningOrder";
 import { Button, CreateFrame, ErrorAlert, Icon, ViewToggle } from "../../ui";
@@ -43,6 +44,8 @@ export function Lobbies({
   const [createdId, setCreatedId] = useState<string>();
   const upcoming = useUpcomingLobbies(groupId, onUnauthenticated);
   const popover = usePopover();
+  // A lobby change elsewhere loads the lobbies again, in place: the view, the week and the open form stay (REQ-0017).
+  useGroupChanges([groupId], upcoming.refreshLive);
 
   const openForm = (start: Date | undefined, button: HTMLElement) => {
     setInitialStart(start);
@@ -98,6 +101,7 @@ export function Lobbies({
             onChange={changeView}
           />
         </div>
+        <PausedNotice stale={upcoming.stale} />
         <LobbyViews
           groupId={groupId}
           groupName={groupName}

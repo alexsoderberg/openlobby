@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { LandingPage } from "../features/landing";
 import { useSession } from "../features/session";
+import type { LiveSource } from "../live";
 import { Brand, Toaster } from "../ui";
 import { LoggedInApp } from "./LoggedInApp";
 import { NotFoundPage } from "./Pages";
@@ -13,16 +14,16 @@ const START_PATH = "/";
 const START: Route = { name: "start" };
 
 /** The screen for the session and the address, with the one toast region beside it (ADR 0023 point 4). */
-export function App() {
+export function App({ liveSource }: { liveSource: LiveSource }) {
   return (
     <>
-      <Screen />
+      <Screen liveSource={liveSource} />
       <Toaster />
     </>
   );
 }
 
-function Screen() {
+function Screen({ liveSource }: { liveSource: LiveSource }) {
   const entry = useEntryLocation();
   const pathname = usePathname();
   const { session, reload, logout, logoutError, markExpired } = useSession();
@@ -40,6 +41,7 @@ function Screen() {
     return (
       <LoggedInApp
         user={session.user}
+        liveSource={liveSource}
         route={route}
         pathname={pathname}
         logoutError={logoutError}

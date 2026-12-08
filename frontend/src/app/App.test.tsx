@@ -9,6 +9,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { ApiError, ApiProvider, type ApiClient } from "../api";
 import { en } from "../i18n/messages/en";
+import { fakeLiveSource } from "../test/fakeLiveSource";
 import { fakeApiClient, testUser } from "../test/fakeApiClient";
 import { App } from "./App";
 
@@ -18,7 +19,7 @@ function renderAt(client: ApiClient, path: string, search = "") {
   window.history.replaceState(null, "", `${path}${search}`);
   return render(
     <ApiProvider client={client}>
-      <App />
+      <App liveSource={fakeLiveSource().source} />
     </ApiProvider>,
   );
 }
