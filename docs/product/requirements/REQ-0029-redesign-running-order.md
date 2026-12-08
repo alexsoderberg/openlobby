@@ -1,5 +1,5 @@
 # REQ-0029. Redesign: running order
-Status: Implemented (2026-11-25, merged to `main` in PR #168); Amendment 2026-12-06 Decided, being built (2026-12-08); Amendment 2026-12-08 Decided (2026-12-08), not yet built
+Status: Implemented (2026-11-25, merged to `main` in PR #168); Amendment 2026-12-06 Implemented (2026-12-08, PR #207, docs #205 and #206); Amendment 2026-12-08 Implemented (2026-12-08, PR #209, docs #208). Open: the user has not yet tested the 2026-12-06 and 2026-12-08 amendments on a phone.
 Feature: F-001, F-002, F-003, F-004, F-010, F-017, F-025, F-028, F-029, F-030, F-032, F-038, F-039, F-041, F-043, F-044, F-045 (all EXTEND, presentation only; no new feature, see Related features)
 Priority: Should
 
@@ -80,7 +80,7 @@ Open questions:
 DECISION, user, 2026-12-03. On a page change, the Tab indicator moves to the new tab: the underline of the active tab in the Top bar, and the signal fill of the active item of the Tab bar on a phone. It slides from the old tab to the new one, with the motion of the page transition (item 3). The Top bar and the Tab bar themselves stay still; only the indicator moves. The floating "+" on `/groups` (item 3) now fades with the page. With reduced motion the indicator jumps to the new tab, with no slide and no fade. Timing and easing belong to the design spec. Confirmed on the Raspberry Pi by the user, 2026-12-05: the Tab indicator slides.
 
 ## Amendment 2026-12-06 (colour and hierarchy, user decision, binding)
-Status of this amendment: Decided (2026-12-06), being built now (2026-12-08).
+Status of this amendment: Implemented (2026-12-08, PR #207; docs in #205 and #206). Not yet device-tested by the user on a phone.
 DECISION, user, 2026-12-06: the user chose the direction the UI/UX expert recommended, "A2 plus A3-lite" ("go with what the UI/UX expert recommended"). Reasons, from the demo and the user's review: the Volt Top bar uses too much of the signal colour and pulls the eye to the top; the surface Next up band made surface the largest colour (48 % surface against 40 % ground in the demo); the plain variant without these changes read as flat. The aim is a 60-30-10 distribution: about 60 % ground, about 30 % surface and raised, about 10 % signal, where attention is needed. The look is decided here; the token values are the architect's (ADR 0028, see below).
 
 Items that change (the rest of REQ-0029 is unchanged):
@@ -151,7 +151,7 @@ Open questions:
 - For the architect (ADR 0028 section 16 amendment, and the glossary in `CLAUDE.md`, which the architect maintains): the Top bar colour role (`surface`, not signal), the Tab indicator on the Top bar (signal, not on-signal), the focus colour inside the Top bar (text colour), the Next up band (ground, two 3 px text-colour rules, no radius), the Signal rule list (six uses), the glossary entries "Top bar", "Tab indicator", "Next up band" (today "surface band") and "Signal rule" (today "the Top bar background"), and the token values of section G. The product owner has not edited them.
 
 ## Amendment 2026-12-08 (Wordmark, user decision, binding)
-Status of this amendment: Decided (2026-12-08), not yet built.
+Status of this amendment: Implemented (2026-12-08, PR #209; docs in #208). Not yet device-tested by the user on a phone.
 DECISION, user, 2026-12-08, after a demo of four variants: the user chose variant 2a. The App icon mark (the Volt open ring with a dot in its gap, ADR 0030, `frontend/public/icons`) replaces the letter O of the Wordmark. The Wordmark then reads as the mark followed by "PENLOBBY". The rest of the Wordmark does not change: its text is "OpenLobby", shown uppercase by CSS, and the O in "LOBBY" stays a letter.
 
 The changes are:
@@ -170,7 +170,7 @@ Acceptance criteria:
 - Given the mark on the Top bar surface and on the ground of the landing page, when I measure its contrast, then it is at least 3:1 (WCAG 1.4.11).
 - Given I am on a phone (under 760 px), when I look at the phone top bar, then the Wordmark is shown in the same form as in the Top bar from 760 px, with my avatar.
 - Given I am logged out and I open the landing page, when I look at the Wordmark, then it is shown in the same form.
-- Given a screen reader reads the Wordmark on any of these three places, when it announces the Wordmark, then it says "OpenLobby" once. It does not say "penlobby", a letter on its own, or a description of the mark.
+- Given a screen reader reads the Wordmark on any of these four places (the Top bar from 760 px, the phone top bar, the landing page, and the header of the loading, login-required and not-found pages), when it announces the Wordmark, then it says "OpenLobby" once. It does not say "penlobby", a letter on its own, or a description of the mark.
 - Given the accessibility tree of the Wordmark, when I check it, then the name is "OpenLobby", the visible letters "PENLOBBY" (in any case) are part of that name, and the mark is hidden from assistive technology.
 - Given a window 320 CSS px wide, when I look at the phone top bar, then the mark, the letters and my avatar fit on one line, and no page scrolls sideways (item 12).
 - Given the text is zoomed to 200 %, when I look at the Wordmark, then the mark and the letters are not cut, the Wordmark stays on one line, and no page scrolls sideways (item 12, WCAG 1.4.4 and 1.4.10).
@@ -179,7 +179,7 @@ Acceptance criteria:
 Out of scope:
 - The App icon files, their sizes and their use as the app icon on the home screen (REQ-0031, ADR 0030). They do not change.
 - The text, the case and the order of the Wordmark and of the Top bar tabs (Home, Groups and You).
-- The mark in any place other than the three places above (the Game logo, a Group picture, the Avatar, the Tab bar).
+- The mark in any place other than the four places above (the Game logo, a Group picture, the Avatar, the Tab bar).
 - A second mark variant, a light theme, and a new colour token.
 
 Related features:

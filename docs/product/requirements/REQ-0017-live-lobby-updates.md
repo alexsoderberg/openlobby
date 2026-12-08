@@ -1,7 +1,9 @@
 # REQ-0017. Live lobby updates on open screens
-Status: Decided
+Status: Implemented (2026-12-08: all slices merged, L-1, L-2, L-4 in #204, L-3 in #210)
 Feature: F-035
 Priority: Should
+
+Implemented 2026-12-08. The user confirmed on 2026-12-08, with two browsers on the deployed app, that live updates work. The two-client check is a manual check after each deploy that touches the live path (ADR 0019 Amendment 2026-12-08).
 
 Decided by the user on 2026-11-10 (priority 2 of the new ideas, "live updates"). The user's need: the app feels too static, and members should see what is happening without reloading. This requirement changes two rules that the MVP set on purpose (REQ-0004, REQ-0012: no real-time updates); those are amended in the requirements themselves. The transport is the architect's decision.
 
